@@ -1,0 +1,15 @@
+# Core BT & Validation
+py_trees>=2.2.3
+pydantic>=2.7.0
+python-dotenv>=1.0.1
+
+# LLM Backends (Estratégia 3: Dual Ollama + Gemini)
+ollama>=0.3.0
+google-genai>=1.0.0
+
+# Percepção Visual (YOLO) & Simulação 2D / Vídeo
+ultralytics>=8.3.0
+opencv-python>=4.10.0
+numpy>=1.26.0
+matplotlib>=3.9.0
+pandas>=2.2.0

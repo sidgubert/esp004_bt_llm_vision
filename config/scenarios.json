@@ -1,0 +1,187 @@
+[
+  {
+    "id": "S1_simple_fetch",
+    "name": "Busca simples de garrafa",
+    "instruction": "Encontre a garrafa (bottle) na sala, aproxime-se dela e faça a coleta.",
+    "robot_start": [
+      1.0,
+      1.0
+    ],
+    "objects": [
+      {
+        "label": "bottle",
+        "pos": [
+          7.5,
+          6.5
+        ],
+        "color": [
+          0,
+          180,
+          255
+        ]
+      },
+      {
+        "label": "chair",
+        "pos": [
+          4.0,
+          4.0
+        ],
+        "color": [
+          120,
+          120,
+          120
+        ]
+      }
+    ],
+    "obstacles": [
+      [
+        4.5,
+        3.5,
+        1.0,
+        1.5
+      ]
+    ],
+    "perturbation": null,
+    "goal_object": "bottle",
+    "require_return": false
+  },
+  {
+    "id": "S2_fetch_and_return",
+    "name": "Coleta e retorno à base",
+    "instruction": "Localize a caneca (cup), pegue-a e leve de volta para a base em (1.0, 1.0).",
+    "robot_start": [
+      1.0,
+      1.0
+    ],
+    "objects": [
+      {
+        "label": "cup",
+        "pos": [
+          8.0,
+          2.0
+        ],
+        "color": [
+          50,
+          200,
+          50
+        ]
+      },
+      {
+        "label": "bottle",
+        "pos": [
+          2.0,
+          8.0
+        ],
+        "color": [
+          0,
+          180,
+          255
+        ]
+      }
+    ],
+    "obstacles": [
+      [
+        5.0,
+        1.5,
+        1.0,
+        2.5
+      ]
+    ],
+    "perturbation": null,
+    "goal_object": "cup",
+    "require_return": true
+  },
+  {
+    "id": "S3_dynamic_perturbation",
+    "name": "Objeto deslocado dinamicamente (Teste de Reatividade da BT)",
+    "instruction": "Procure a garrafa (bottle), vá até ela e colete-a mesmo se ela mudar de posição durante a missão.",
+    "robot_start": [
+      1.0,
+      1.0
+    ],
+    "objects": [
+      {
+        "label": "bottle",
+        "pos": [
+          6.5,
+          7.0
+        ],
+        "color": [
+          0,
+          180,
+          255
+        ]
+      }
+    ],
+    "obstacles": [
+      [
+        3.5,
+        4.0,
+        1.2,
+        1.2
+      ]
+    ],
+    "perturbation": {
+      "at_step": 35,
+      "target_label": "bottle",
+      "new_pos": [
+        2.5,
+        8.0
+      ]
+    },
+    "goal_object": "bottle",
+    "require_return": false
+  },
+  {
+    "id": "S4_multi_object_priority",
+    "name": "Seleção entre múltiplos objetos com obstáculo",
+    "instruction": "Ignore a cadeira e encontre o celular (cell phone). Aproxime-se, colete e retorne à base.",
+    "robot_start": [
+      1.0,
+      1.0
+    ],
+    "objects": [
+      {
+        "label": "chair",
+        "pos": [
+          3.0,
+          2.0
+        ],
+        "color": [
+          120,
+          120,
+          120
+        ]
+      },
+      {
+        "label": "cell phone",
+        "pos": [
+          8.5,
+          8.0
+        ],
+        "color": [
+          220,
+          50,
+          220
+        ]
+      }
+    ],
+    "obstacles": [
+      [
+        5.0,
+        5.0,
+        1.5,
+        1.5
+      ],
+      [
+        2.5,
+        6.0,
+        1.0,
+        1.0
+      ]
+    ],
+    "perturbation": null,
+    "goal_object": "cell phone",
+    "require_return": true
+  }
+]

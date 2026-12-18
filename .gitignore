@@ -1,0 +1,21 @@
+# Variáveis de ambiente e chaves de API (NUNCA versionar)
+.env
+
+# Ambiente virtual e cache Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Pesos de modelos YOLO baixados localmente
+*.pt
+*.onnx
+
+# Vídeos temporários de teste
+media/demo_mock.mp4
+
+# Configurações locais de editor / SO
+.vscode/
+.DS_Store
