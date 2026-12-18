@@ -1,6 +1,6 @@
 # Checklist de Verificação Pendente — Artigo IEEE (Fase B)
 
-Status em 18/12/2026. Os itens 1 a 6 foram aplicados em [artigo_pt.tex](paper/artigo_pt.tex) e [artigo_en.tex](paper/artigo_en.tex), e não resta nenhum `% TODO` nos dois arquivos. O EN fecha em 6 páginas; o PT ficou com 7 (ver item 7).
+Status em 18/12/2026. Os itens 1 a 7 foram aplicados em [artigo_pt.tex](paper/artigo_pt.tex) e [artigo_en.tex](paper/artigo_en.tex), e não resta nenhum `% TODO` nos dois arquivos. Os dois artigos têm 6 páginas. Falta o push para o GitHub (item 4) e as decisões listadas no fim do item 7.
 
 ---
 
@@ -28,7 +28,7 @@ Status em 18/12/2026. Os itens 1 a 6 foram aplicados em [artigo_pt.tex](paper/ar
 
 ## 4. Link de código/dados e lock de versões (`P0-14`) — ✅ no texto, ⏳ push pendente
 - A URL do repositório está na contribuição 4. A Seção IV traz `requirements-lock.txt`, Ollama 0.40.16 (servidor e CLI conferidos), o digest `8f68893c685c` e a data de 18/12/2026. O modelo foi baixado às 12:46, antes do benchmark das 13:12, então é o mesmo digest.
-- ⏳ **Falta publicar:** nem a branch `paper/revisao-backlog-p0-p2` nem o `main` local (3ff58dd) estão no GitHub, onde o `origin/main` está em 505f360. Até o push, a URL citada não mostra o artigo nem os CSVs novos.
+- ⏳ **Falta publicar:** o `main` local já foi avançado (*fast-forward*) até o último commit da branch `paper/revisao-backlog-p0-p2`, mas o `origin/main` continua em 505f360. O push não saiu da sessão do Claude Code porque ela não tem credencial do GitHub (remoto HTTPS sem *credential helper*, sem chave SSH). Até o push, a URL citada não mostra o artigo nem os CSVs novos. Para publicar, rode `git push origin main` no terminal integrado do VS Code, que usa o login do GitHub do editor.
 
 ## 5. Logs de GPU e regime bimodal (`P0-10`) — ✅ opção 1 aplicada
 - Os dados atuais foram mantidos. A Seção V-C diz que o benchmark não registrou telemetria da GPU nem logs do Ollama e que as medições complementares (85 W, GPU aquecida) não reproduzem aquela condição. A Seção IV explica os 35 W do benchmark contra os 85 W das medições complementares (notebook na rede elétrica).
@@ -41,10 +41,16 @@ Status em 18/12/2026. Os itens 1 a 6 foram aplicados em [artigo_pt.tex](paper/ar
 ## 7. Finalização LaTeX e Git
 - [x] Nenhum `% TODO` restante nos `.tex`.
 - [x] Recompilado (2 passadas de `pdflatex`), sem *Overfull hbox* e sem referências indefinidas.
-- [x] EN com 6 páginas. O `\IEEEtriggeratref` não é necessário: as referências cabem inteiras na coluna direita da última página.
-- [ ] **PT com 7 páginas** (cerca de 24 linhas além do limite). As correções exigidas somam cerca de 31 linhas (só as 5 referências novas ocupam umas 10), e o PT tinha cerca de 8 livres. Para fechar em 6 páginas é preciso cortar conteúdo dos autores; a decisão está pendente. Depois do corte, reavaliar o `\IEEEtriggeratref`.
-- [ ] Declaração de uso de IA: incluir também o Claude Code (Anthropic), usado nesta revisão (edição do texto e conferência das referências).
-- [ ] E-mails dos coautores: decisão dos autores (hoje só aparece o do primeiro autor).
+- [x] **PT e EN com 6 páginas.** As correções somavam cerca de 31 linhas no PT, que tinha só 8 livres. Com aprovação dos autores, a Tabela I (mapeamento ROS 2 proposto, já mostrado na Fig. 1) saiu dos dois artigos, e Agradecimentos/Declaração de IA foram condensados.
+- [x] Declaração de uso de IA atualizada: agora inclui o Claude Code (Anthropic), usado nesta revisão (edição do texto e conferência das referências).
+- [x] Seção III-B: removida a afirmação de que o validador exige `primitive = null` em nós compostos. O [src/schema.py](src/schema.py) verifica apenas a existência de ao menos um filho.
+- [x] Balanceamento da última página: no PT não é necessário (colunas terminam a 718,6 e 716,6 pt). No EN, `\IEEEtriggeratref{2}` dá o melhor equilíbrio possível (579 contra 446 pt) sem deixar o título "References" sozinho no pé da coluna. O resto do desnível é texto do corpo.
 - [x] `GEMINI_VSCODE_CONTEXT.md`: as setas `$\rightarrow$` tinham sido gravadas com CR (o `\r`) e depois viraram quebra de linha. Foram substituídas por `→`.
-- [x] Commit local na branch `paper/revisao-backlog-p0-p2`.
-- [ ] Push para o GitHub (aguardando confirmação).
+- [x] Commits na branch `paper/revisao-backlog-p0-p2` e `main` avançado por *fast-forward*.
+- [ ] Push para `origin/main` no GitHub (repositório público): falta credencial na sessão do Claude Code; ver item 4.
+
+### Ainda em aberto (decisão dos autores)
+- [ ] E-mails dos coautores: hoje só aparece o do primeiro autor.
+- [ ] O resumo e a contribuição 3 falam em realimentação perceptual "da rede YOLO11n" e em integração em malha fechada com o YOLO. Pelo código, no modo híbrido o YOLO só atribui o escore de confiança (ver item 1). Vale reformular para não superestimar a contribuição.
+- [ ] Conferir o limite de páginas do CROS 2027 e se o evento aceita `\pagestyle{empty}`.
+- [ ] (Opcional) P0-10, opção 2: reexecutar o benchmark em ordem aleatória, com telemetria da GPU.

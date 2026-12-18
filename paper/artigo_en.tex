@@ -144,7 +144,7 @@ Suppose the robot has reached the object ($C_2 = \texttt{SUCCESS}$) at step $t$ 
 
 \subsection{Primitive Grammar and Recursive Validation}
 
-To reject calls to nonexistent primitives and malformed hierarchies, raw LLM outputs are parsed against the recursive \texttt{BehaviorTreePlan} model defined in Pydantic (\texttt{src/schema.py}). Each \texttt{BTNodeSpec} requires \texttt{name}, \texttt{type} $\in \{\texttt{Sequence}, \texttt{Selector}, \texttt{Condition}, \texttt{Action}\}$, \texttt{primitive}, \texttt{target}, and the recursive list \texttt{children}. A post-parse structural validator enforces two invariants: composite nodes must contain at least one child and \texttt{primitive = null}, whereas leaf nodes must satisfy \texttt{children = []} and reference an identifier from the closed domain primitive sets.
+To reject calls to nonexistent primitives and malformed hierarchies, raw LLM outputs are parsed against the recursive \texttt{BehaviorTreePlan} model defined in Pydantic (\texttt{src/schema.py}). Each \texttt{BTNodeSpec} requires \texttt{name}, \texttt{type} $\in \{\texttt{Sequence}, \texttt{Selector}, \texttt{Condition}, \texttt{Action}\}$, \texttt{primitive}, \texttt{target}, and the recursive list \texttt{children}. A post-parse structural validator enforces two invariants: composite nodes must contain at least one child, whereas leaf nodes must satisfy \texttt{children = []} and reference an identifier from the closed domain primitive sets.
 
 The closed condition set comprises four instantaneous checks over the blackboard: \texttt{IsObjectDetected(target)}, satisfied when the target class is currently registered in the blackboard or held by the gripper; \texttt{IsNearObject(target)}, true when the Euclidean distance to the estimated object coordinate satisfies $d \le 0.65$~m; \texttt{IsHoldingObject(target)}, true while the robot carries the target; and \texttt{IsAtBase}, satisfied within $d \le 0.60$~m of the base station. The action set comprises five behaviors: \texttt{ExploreEnvironment} (patrolling waypoints across all four arena quadrants), \texttt{MoveToObject(target)}, \texttt{PickObject(target)} (enabled within physical reach $d \le 0.80$~m), \texttt{ReturnToBase}, and \texttt{DropObject(target)}.
 
@@ -153,28 +153,7 @@ The closed condition set comprises four instantaneous checks over the blackboard
 
 The perception module (\texttt{src/perception.py}) processes the environment through two selectable modes. Under real convolutional inference (\texttt{-{}-use-yolo}), each $640 \times 640$ BGR frame is evaluated by pretrained \texttt{yolo11n.pt} weights \cite{jocher2024yolo11} at a confidence threshold of 0.35. Detected labels and scores are fused with spatial projection inside the robot's $r_{\text{fov}} = 4.2$~m sensing radius. Under geometric sensing, used in every run of the quantitative benchmark (Section~\ref{sec:results}), the sensor emulates the same $4.2$~m radial field of view over uncollected objects without convolutional inference. To handle temporal inconsistencies in the blackboard, an object entry in \texttt{known\_objects} is cleared whenever the robot enters a $1.5$~m neighborhood of the last memorized coordinate and the sensor does not confirm the object there. The BT then resumes active exploration.
 
-\begin{table}[t]
-\centering
-\caption{Proposed (Not Implemented) Mapping Between the Python Modules and ROS 2 Nodes}
-\label{tab:ros2}
-\resizebox{\columnwidth}{!}{%
-\begin{tabular}{@{}ll>{\raggedright\arraybackslash}p{3.9cm}@{}}
-\toprule
-\textbf{Python Module} & \textbf{ROS 2 Node Equivalent} & \textbf{ROS 2 Interfaces (Topics / Services)} \\
-\midrule
-\texttt{llm\_planner.py} & \texttt{/llm\_bt\_planner\_node} & Service \texttt{/generate\_bt} (\texttt{String} $\rightarrow$ JSON BT) \\
-\addlinespace[3pt]
-\texttt{perception.py} & \texttt{/yolo\_perception\_node} & Subscribes \texttt{/camera/image\_raw}; publishes \texttt{/detections} (\texttt{Detection2DArray}) \\
-\addlinespace[3pt]
-\texttt{bt\_builder.py} & \texttt{/bt\_executor\_node} & \texttt{py\_trees\_ros}; reads \texttt{/detections} and \texttt{/odom}; dispatches goals \\
-\addlinespace[3pt]
-\texttt{simulator.py} & Gazebo + Nav2 & Publishes \texttt{/odom} and \texttt{/camera/image\_raw}; subscribes \texttt{/cmd\_vel} (\texttt{Twist}) \\
-\bottomrule
-\end{tabular}%
-}
-\end{table}
-
-The system is implemented in Python without a ROS~2 dependency so that statistical batches can run self-contained. Each module was organized to correspond to one node of a standard ROS~2 graph \cite{macenski2022ros2}, following the proposed mapping in Table~\ref{tab:ros2}; this port was neither implemented nor evaluated in this work. Under this mapping, \texttt{bt\_builder.py} would correspond to \texttt{py\_trees\_ros}, and incremental steps in \texttt{move\_towards} to local waypoint goals dispatched to Nav2 \cite{macenski2020nav2}.
+The system is implemented in Python without a ROS~2 dependency so that statistical batches can run self-contained. Each module was organized to correspond to one node of a standard ROS~2 graph \cite{macenski2022ros2}, following the proposed mapping in Fig.~\ref{fig:architecture}; this port was neither implemented nor evaluated in this work. Under this mapping, \texttt{bt\_builder.py} would correspond to \texttt{py\_trees\_ros}, and incremental steps in \texttt{move\_towards} to local waypoint goals dispatched to Nav2 \cite{macenski2020nav2}.
 
 \section{Implementation and Experimental Setup}
 
@@ -281,9 +260,9 @@ Future work includes rerunning the benchmark with YOLO detection and with invali
 
 \section*{Acknowledgment and AI Usage Disclosure}
 
-The authors thank the Graduate Program in Systems and Products Engineering (PPGESP) at the Federal Institute of Bahia (IFBA), Vitória da Conquista Campus. In accordance with academic transparency guidelines on generative Artificial Intelligence, the authors declare that LLM-based coding and writing assistants (Google Gemini / Antigravity integrated into VS Code) were used to assist in refactoring and debugging simulation and evaluation scripts, generating plots from experimental CSV logs, and checking grammar and LaTeX/IEEEtran formatting. Furthermore, \texttt{qwen3:1.7b} (via Ollama) and \texttt{gemini-3.5-flash-lite} (via Google AI Studio) served as the primary experimental subjects evaluated in the benchmark. All executed experiments, numerical results, architectural decisions, bibliographic citations, and final prose across Sections~I through~VI were inspected, verified, and approved by the authors, who bear full scientific responsibility for this work.
+The authors thank PPGESP at IFBA, Vitória da Conquista Campus. LLM-based assistants (Google Gemini/Antigravity in VS Code and Anthropic's Claude Code) supported script refactoring and debugging, plot generation from the CSV logs, text revision, and reference checking; \texttt{qwen3:1.7b} and \texttt{gemini-3.5-flash-lite} were the models under evaluation. The authors inspected and validated all experiments, results, references, and the final text, and bear full responsibility for the content.
 
-% \IEEEtriggeratref{N} % not needed: the reference list fits entirely in the right column of the last page
+\IEEEtriggeratref{2} % best balance of the last page without leaving the References heading alone
 \begin{thebibliography}{17}
 
 \bibitem{ahn2022saycan}

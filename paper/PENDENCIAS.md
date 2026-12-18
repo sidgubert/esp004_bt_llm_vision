@@ -25,6 +25,6 @@ Os comentários `% TODO[AUTOR]` / `TODO[AUTHOR]` já foram resolvidos e removido
 
 ## Fechamento
 
-- [ ] **Balanceamento da última página**: desnecessário no EN. No PT, reavaliar depois de fechar em 6 páginas.
-- [ ] **Limite de páginas e template do CROS 2027**: o EN tem 6 páginas e o PT, 7. Conferir o limite do evento e se ele aceita `\pagestyle{empty}`.
+- [x] **Balanceamento da última página**: `\IEEEtriggeratref{2}` no EN; no PT as colunas já terminam juntas.
+- [ ] **Limite de páginas e template do CROS 2027**: os dois artigos têm 6 páginas (a Tabela I saiu e a declaração de IA foi condensada). Conferir o limite do evento e se ele aceita `\pagestyle{empty}`.
 - [x] **Remover os comentários `TODO[AUTOR]`**.

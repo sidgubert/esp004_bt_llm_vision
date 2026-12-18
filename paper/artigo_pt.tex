@@ -146,7 +146,7 @@ Suponha que o robô esteja próximo do objeto ($C_2 = \texttt{SUCCESS}$) no pass
 
 \subsection{Gramática de Primitivas e Validação Recursiva}
 
-Para rejeitar chamadas a primitivas inexistentes e estruturas malformadas, a saída do LLM é validada contra o modelo recursivo \texttt{BehaviorTreePlan} implementado em Pydantic (\texttt{src/schema.py}). Cada nó \texttt{BTNodeSpec} exige os campos \texttt{name}, \texttt{type} $\in \{\texttt{Sequence}, \texttt{Selector}, \texttt{Condition}, \texttt{Action}\}$, \texttt{primitive}, \texttt{target} e a lista recursiva \texttt{children}. Um validador estrutural pós-análise impõe duas invariantes: nós compostos devem conter ao menos um filho e \texttt{primitive = null}; nós folha devem possuir \texttt{children = []} e referenciar obrigatoriamente uma primitiva pertencente aos conjuntos fechados do domínio.
+Para rejeitar chamadas a primitivas inexistentes e estruturas malformadas, a saída do LLM é validada contra o modelo recursivo \texttt{BehaviorTreePlan} implementado em Pydantic (\texttt{src/schema.py}). Cada nó \texttt{BTNodeSpec} exige os campos \texttt{name}, \texttt{type} $\in \{\texttt{Sequence}, \texttt{Selector}, \texttt{Condition}, \texttt{Action}\}$, \texttt{primitive}, \texttt{target} e a lista recursiva \texttt{children}. Um validador estrutural pós-análise impõe duas invariantes: nós compostos devem conter ao menos um filho, e nós folha devem possuir \texttt{children = []} e referenciar obrigatoriamente uma primitiva pertencente aos conjuntos fechados do domínio.
 
 O conjunto fechado de condições perceptuais compreende quatro verificações instantâneas sobre o \textit{blackboard}: \texttt{IsObjectDetected(target)}, que verifica se a classe-alvo consta nas detecções válidas do \textit{blackboard} ou já está sob posse do robô; \texttt{IsNearObject(target)}, verdadeira quando a distância euclidiana até a posição estimada do alvo satisfaz $d \le 0,65$~m; \texttt{IsHoldingObject(target)}, verdadeira quando o efetuador detém o objeto; e \texttt{IsAtBase}, satisfeita quando a distância até a coordenada inicial da base atende $d \le 0,60$~m. O conjunto de ações compreende cinco comportamentos: \texttt{ExploreEnvironment} (varredura por pontos de passagem cobrindo os quatro quadrantes da arena), \texttt{MoveToObject(target)}, \texttt{PickObject(target)} (habilitada para raio físico $d \le 0,80$~m), \texttt{ReturnToBase} e \texttt{DropObject(target)}.
 
@@ -155,28 +155,7 @@ O conjunto fechado de condições perceptuais compreende quatro verificações i
 
 O módulo perceptual (\texttt{src/perception.py}) opera sobre o estado visual do ambiente em dois modos selecionáveis. No modo de inferência convolucional real (\texttt{-{}-use-yolo}), cada quadro BGR de $640 \times 640$ pixels é processado pela rede pré-treinada \texttt{yolo11n.pt} \cite{jocher2024yolo11} com limiar de confiança de 0,35. Os rótulos e escores detectados são fundidos com a projeção espacial dentro do raio sensorial de $r_{\text{fov}} = 4,2$~m do robô. No modo geométrico, empregado em todas as execuções do benchmark quantitativo (Seção~\ref{sec:resultados}), o sensor emula o mesmo alcance radial de $4,2$~m sobre os objetos não coletados, sem inferência convolucional. Para tratar inconsistências temporais no \textit{blackboard}, o registro de um objeto em \texttt{known\_objects} é removido sempre que o robô entra em uma vizinhança de $1,5$~m da última coordenada memorizada e o sensor não confirma sua presença. A BT então retoma a busca ativa.
 
-\begin{table}[t]
-\centering
-\caption{Mapeamento Proposto (Não Implementado) entre os Módulos Python e o Ecossistema ROS 2}
-\label{tab:ros2}
-\resizebox{\columnwidth}{!}{%
-\begin{tabular}{@{}ll>{\raggedright\arraybackslash}p{3.9cm}@{}}
-\toprule
-\textbf{Módulo Python} & \textbf{Nó ROS 2 Equivalente} & \textbf{Interfaces (Tópicos / Serviços)} \\
-\midrule
-\texttt{llm\_planner.py} & \texttt{/llm\_bt\_planner\_node} & Serviço \texttt{/generate\_bt} (\texttt{String} $\rightarrow$ BT em JSON) \\
-\addlinespace[3pt]
-\texttt{perception.py} & \texttt{/yolo\_perception\_node} & Subscreve \texttt{/camera/image\_raw}; publica \texttt{/detections} (\texttt{Detection2DArray}) \\
-\addlinespace[3pt]
-\texttt{bt\_builder.py} & \texttt{/bt\_executor\_node} & \texttt{py\_trees\_ros}; lê \texttt{/detections} e \texttt{/odom}; aciona metas de ação \\
-\addlinespace[3pt]
-\texttt{simulator.py} & Gazebo + Nav2 & Publica \texttt{/odom} e \texttt{/camera/image\_raw}; subscreve \texttt{/cmd\_vel} (\texttt{Twist}) \\
-\bottomrule
-\end{tabular}%
-}
-\end{table}
-
-O sistema foi implementado em Python, sem dependência de ROS~2, para permitir a execução autocontida de baterias estatísticas. Cada componente foi organizado de modo a corresponder a um nó de uma topologia padrão em ROS~2 \cite{macenski2022ros2}, conforme o mapeamento proposto na Tabela~\ref{tab:ros2}; essa transposição não foi implementada nem avaliada neste trabalho. Nela, o compilador \texttt{bt\_builder.py} corresponderia a \texttt{py\_trees\_ros}, e o deslocamento incremental \texttt{move\_towards}, ao envio de metas locais de navegação ao servidor Nav2 \cite{macenski2020nav2}.
+O sistema foi implementado em Python, sem dependência de ROS~2, para permitir a execução autocontida de baterias estatísticas. Cada componente foi organizado de modo a corresponder a um nó de uma topologia padrão em ROS~2 \cite{macenski2022ros2}, conforme o mapeamento proposto na Fig.~\ref{fig:arquitetura}; essa transposição não foi implementada nem avaliada neste trabalho. Nela, o compilador \texttt{bt\_builder.py} corresponderia a \texttt{py\_trees\_ros}, e o deslocamento incremental \texttt{move\_towards}, ao envio de metas locais de navegação ao servidor Nav2 \cite{macenski2020nav2}.
 
 \section{Implementação e Experimentos}
 
@@ -283,9 +262,9 @@ Como trabalhos futuros, prevê-se repetir o benchmark com detecção YOLO e com 
 
 \section*{Agradecimentos e Declaração de Uso de IA}
 
-Os autores agradecem ao Programa de Pós-Graduação em Engenharia de Sistemas e Produtos (PPGESP) do Instituto Federal da Bahia (IFBA), Campus Vitória da Conquista. Em conformidade com as diretrizes de transparência acadêmica sobre uso de Inteligência Artificial generativa, declara-se que ferramentas baseadas em LLMs (assistente Google Gemini / Antigravity integrado ao ambiente VS Code) foram utilizadas como suporte na refatoração e depuração dos scripts de simulação e benchmark, na geração automatizada dos gráficos a partir dos arquivos CSV experimentais e na revisão gramatical e de formatação LaTeX/IEEEtran. Adicionalmente, os modelos \texttt{qwen3:1.7b} (via Ollama) e \texttt{gemini-3.5-flash-lite} (via Google AI Studio) constituíram objetos diretos de avaliação experimental do estudo. Todos os experimentos executados, métricas reportadas, decisões arquiteturais, verificações bibliográficas e o texto final das Seções~I a~VI foram integralmente inspecionados, validados e aprovados pelos autores, que assumem total responsabilidade científica pelo conteúdo publicado.
+Os autores agradecem ao PPGESP do IFBA, Campus Vitória da Conquista. Assistentes baseados em LLMs (Google Gemini/Antigravity no VS Code e Claude Code, da Anthropic) apoiaram a refatoração e a depuração dos scripts, a geração dos gráficos a partir dos CSVs, a revisão do texto e a conferência das referências; os modelos \texttt{qwen3:1.7b} e \texttt{gemini-3.5-flash-lite} foram objetos de avaliação. Os autores inspecionaram e validaram todos os experimentos, resultados, referências e o texto final, e assumem total responsabilidade pelo conteúdo.
 
-% \IEEEtriggeratref{N} % reavaliar após fechar o PT em 6 páginas (só balanceia quando as referências ocupam as duas colunas da última página)
+% \IEEEtriggeratref{N} % desnecessário: as referências cabem inteiras na coluna direita da última página
 \begin{thebibliography}{17}
 
 \bibitem{ahn2022saycan}
