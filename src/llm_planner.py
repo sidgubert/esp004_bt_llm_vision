@@ -190,9 +190,12 @@ class GeminiPlanner(BaseLLMPlanner):
         from google.genai import types
 
         client = genai.Client(api_key=self.api_key)
-        # Nota: response_schema da API Gemini trunca $ref recursivos (BTNodeSpec -> children)
-        # na profundidade 2; usamos response_mime_type="application/json" com validação
-        # recursiva completa via Pydantic (BehaviorTreePlan.model_validate_json).
+        # Nota: passado em response_schema, o BehaviorTreePlan recursivo é truncado pelo SDK
+        # google-genai (conferido na 3.11.1): só a raiz da árvore (profundidade 0) é restringida,
+        # e sua lista children sai com itens irrestritos ("items": {}). O modelo chegou a emitir
+        # inteiros ou "..." no lugar das folhas, que a validação rejeitou na profundidade 2.
+        # Por isso usamos só response_mime_type="application/json", com validação recursiva
+        # completa via Pydantic (BehaviorTreePlan.model_validate_json, em BaseLLMPlanner).
         last_exc: Optional[Exception] = None
         for attempt in range(5):
             try:
