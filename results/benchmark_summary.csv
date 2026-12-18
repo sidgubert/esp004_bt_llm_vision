@@ -1,0 +1,4 @@
+method,valid_bt_pct,success_rate_pct,steps_mean,steps_std,latency_ms_mean,latency_ms_std
+gemini:gemini-3.5-flash-lite,95.0,95.0,68.1,30.8,12721.6,13098.8
+ollama:qwen3:1.7b,100.0,100.0,62.0,17.1,17405.3,13471.6
+static_bt,100.0,50.0,115.8,64.9,0.0,0.0

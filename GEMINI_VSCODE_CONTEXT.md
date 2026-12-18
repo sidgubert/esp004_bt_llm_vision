@@ -20,7 +20,7 @@
 | **R1** | Integrar pelo menos 2 conteúdos da disciplina | Percepção visual com CNN (Ultralytics YOLO), Tomada de decisão com Árvores de Comportamento (`py_trees`), Simulação 2D com cinemática/desvio de obstáculos e mapeamento arquitetural para ROS 2. |
 | **R2** | Relacionar-se com artigo do seminário | Adaptação e extensão de **[S3]** (`arXiv:2508.09621`) integrando percepção visual em tempo real como nós de condição (*Condition Nodes*) em BTs estruturadas geradas por LLMs. |
 | **R3** | Implementação executável e reprodutível | Repositório Python reprodutível com `README.md`, `requirements.txt`, gravação de vídeo MP4 (até 3 min) e mapeamento explícito de nós/tópicos ROS 2 no artigo. |
-| **R4** | Avaliação quantitativa com linha de base | Benchmark em `src/evaluate.py` comparando **Baseline Estática (`static_bt`)** vs. **Ollama Local (`qwen3.5:4b`)** vs. **Gemini Nuvem Gratuita (`gemini-3.8-flash`)** em 4 cenários (incluindo perturbação dinâmica). |
+| **R4** | Avaliação quantitativa com linha de base | Benchmark em `src/evaluate.py` comparando **Baseline Estática (`static_bt`)** vs. **Ollama Local (`qwen3:1.7b`)** vs. **Gemini Nuvem Gratuita (`gemini-3.5-flash-lite`)** em 4 cenários (incluindo perturbação dinâmica). |
 | **R5** | Contribuição própria identificável | Esquema Pydantic de validação estrutural de BTs, planejador dual Ollama/Gemini, compilador JSON→`py_trees` conectado à percepção visual, simulador com perturbação dinâmica e suíte de avaliação. |
 
 ---
@@ -80,8 +80,8 @@ esp004_bt_llm_vision/
 
 * **Hardware local de referência:** Laptop com GPU NVIDIA RTX 2060 (6 GB VRAM), 32 GB RAM, Debian Linux.
 * **Estratégia 3 (Dual-Backend):**
-  * **Ollama Local:** `qwen3.5:4b` (cabe confortavelmente nos 6 GB de VRAM junto com o `yolo11n.pt`).
-  * **Gemini Gratuito (Google AI Studio):** `gemini-3.8-flash` (sem custo, via `GEMINI_API_KEY` no `.env`).
+  * **Ollama Local:** `qwen3:1.7b` (1,4 GB — menor modelo com 100% de acurácia nos 4 cenários; cabe com ampla folga nos 6 GB de VRAM junto com o `yolo11n.pt`).
+  * **Gemini Gratuito (Google AI Studio):** `gemini-3.5-flash-lite` (sem custo, via `GEMINI_API_KEY` no `.env`).
 
 ### Setup Inicial no Terminal do VS Code
 ```bash
@@ -115,12 +115,12 @@ python -m src.evaluate --providers ollama gemini --runs 5
 
 ## 5. Checklist de Próximas Etapas (Para Trabalhar com o Gemini no VS Code)
 
-### Fase A — Validação e Experimentos (Código)
-- [ ] Rodar `python -m src.main --provider mock` para confirmar que o ambiente virtual e as dependências estão ok.
-- [ ] Testar `--provider ollama` e `--provider gemini` nos 4 cenários de `config/scenarios.json`.
-- [ ] Se algum modelo LLM errar o padrão reativo (ex.: falhar em `S3_dynamic_perturbation`), ajustar o `SYSTEM_PROMPT` em `src/llm_planner.py` (ou adicionar 1 exemplo *few-shot*) e documentar essa melhoria no artigo.
-- [ ] Rodar o benchmark completo (`python -m src.evaluate --providers ollama gemini --runs 5`) e salvar os resultados reais em `results/`.
-- [ ] Gravar o vídeo final da demonstração (até 3 min) em `media/ESP004_Gubert_Demo.mp4`.
+### Fase A — Validação e Experimentos (Código) [CONCLUÍDA]
+- [x] Rodar `python -m src.main --provider mock` para confirmar que o ambiente virtual e as dependências estão ok.
+- [x] Testar `--provider ollama` (`qwen3:1.7b`) e `--provider gemini` (`gemini-3.5-flash-lite`) nos 4 cenários de `config/scenarios.json`.
+- [x] Ajustar `SYSTEM_PROMPT` em `src/llm_planner.py` (adicionado 1 exemplo *few-shot* com alvo distinto `"book"`, `think=False` no Qwen3, tratamento de truncamento recursivo do `response_schema` no Gemini e memória de contorno de obstáculos em `src/simulator.py`).
+- [x] Rodar o benchmark completo (`python -m src.evaluate --providers ollama gemini --runs 5`) e salvar os resultados reais em `results/`.
+- [x] Gravar o vídeo final da demonstração (até 3 min) em `media/ESP004_Gubert_Demo.mp4` (`--provider ollama --use-yolo`).
 
 ### Fase B — Artigo Científico em LaTeX (Modelo IEEE / CROS 2027)
 - [ ] Criar pasta `paper/` com template IEEE Conference (A4, 2 colunas), sem texto de orientação nem linha de copyright.

@@ -194,7 +194,7 @@ class GeminiPlanner(BaseLLMPlanner):
         # na profundidade 2; usamos response_mime_type="application/json" com validação
         # recursiva completa via Pydantic (BehaviorTreePlan.model_validate_json).
         last_exc: Optional[Exception] = None
-        for attempt in range(4):
+        for attempt in range(5):
             try:
                 response = client.models.generate_content(
                     model=self.model_name,
@@ -209,8 +209,8 @@ class GeminiPlanner(BaseLLMPlanner):
             except Exception as exc:
                 last_exc = exc
                 msg = str(exc).upper()
-                if attempt < 3 and ("503" in msg or "429" in msg or "UNAVAILABLE" in msg or "RESOURCE_EXHAUSTED" in msg):
-                    time.sleep(2.0 * (attempt + 1))
+                if attempt < 4 and ("503" in msg or "429" in msg or "UNAVAILABLE" in msg or "RESOURCE_EXHAUSTED" in msg):
+                    time.sleep(3.0 * (attempt + 1))
                     continue
                 raise
         raise last_exc  # type: ignore[misc]
