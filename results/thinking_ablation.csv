@@ -1,0 +1,5 @@
+model,think_enabled,scenario_id,elapsed_s,timed_out_at_130s,eval_tokens,thinking_chars,content_chars,valid_bt,gpu_pstate,gpu_power_w,gpu_power_limit_w,gpu_clock_gr_mhz,gpu_clock_mem_mhz,gpu_mem_used_mib,gpu_temp_c
+qwen3:4b,1,S3_dynamic_perturbation,62.96,0,3944,16059,483,1,P0,57.0,85.0,1845,5479,4539,66.6
+qwen3:4b,0,S3_dynamic_perturbation,7.42,0,449,0,1895,1,P0,72.0,85.0,1830,5479,4555,66.5
+qwen3:1.7b,1,S3_dynamic_perturbation,14.2,0,1315,3601,1566,1,P0,83.5,85.0,1665,5479,3165,65.3
+qwen3:1.7b,0,S3_dynamic_perturbation,5.03,0,601,0,2560,1,P0,83.5,85.0,1605,5479,3165,65.2

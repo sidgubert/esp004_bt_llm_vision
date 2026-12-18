@@ -30,8 +30,8 @@
 O projeto foi implementado em **Python** (permitido pelo guia da disciplina desde que o artigo descreva a integração equivalente em ROS 2).
 
 ### Fluxo de Dados
-1. **Instrução em Linguagem Natural** $ightarrow$ `src/llm_planner.py` (Ollama local ou Gemini gratuito) $ightarrow$ gera JSON aderente ao esquema `BehaviorTreePlan` (`src/schema.py`).
-2. **Compilação da BT** $ightarrow$ `src/bt_builder.py` converte o JSON em uma árvore executável `py_trees` (`Sequence`, `Selector`, `Condition`, `Action`).
+1. **Instrução em Linguagem Natural** → `src/llm_planner.py` (Ollama local ou Gemini gratuito) → gera JSON aderente ao esquema `BehaviorTreePlan` (`src/schema.py`).
+2. **Compilação da BT** → `src/bt_builder.py` converte o JSON em uma árvore executável `py_trees` (`Sequence`, `Selector`, `Condition`, `Action`).
 3. **Loop de Controle Reativo** (`src/main.py` / `src/evaluate.py`):
    * `src/simulator.py` atualiza o mundo e aplica perturbações dinâmicas (ex.: objeto muda de posição no passo 35).
    * `src/perception.py` executa detecção visual (YOLO real com `--use-yolo` ou sensor FOV simulado) e atualiza o *blackboard* (`env.known_objects`).
@@ -40,7 +40,7 @@ O projeto foi implementado em **Python** (permitido pelo guia da disciplina desd
 ### Tabela de Equivalência ROS 2 (para Seção III do Artigo)
 | Módulo Python | Nó ROS 2 Equivalente | Interface ROS 2 (Tópicos / Serviços) |
 | :--- | :--- | :--- |
-| `src/llm_planner.py` | `/llm_bt_planner_node` | Serviço `/generate_bt` (`std_msgs/String` $ightarrow$ JSON/XML BT) |
+| `src/llm_planner.py` | `/llm_bt_planner_node` | Serviço `/generate_bt` (`std_msgs/String` → JSON/XML BT) |
 | `src/perception.py` | `/yolo_perception_node` | Subscreve `/camera/image_raw` (`sensor_msgs/Image`); Publica `/detections` (`vision_msgs/Detection2DArray`) |
 | `src/bt_builder.py` | `/bt_executor_node` | `py_trees_ros`; lê `/detections` e `/odom`, envia metas/comandos |
 | `src/simulator.py` | Gazebo + Nav2 | Publica `/odom`, `/camera/image_raw`; Subscreve `/cmd_vel` (`geometry_msgs/Twist`) |
