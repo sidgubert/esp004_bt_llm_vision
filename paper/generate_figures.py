@@ -26,16 +26,16 @@ def print_detailed_stats(raw_df: pd.DataFrame) -> None:
         print(
             f"{method}: valid={grp['valid_bt'].mean()*100:.1f}%, "
             f"succ={grp['success'].mean()*100:.1f}%, "
-            f"steps={grp['steps'].mean():.1f}±{grp['steps'].std(ddof=0):.1f}, "
-            f"lat_mean={lats.mean():.1f}±{lats.std(ddof=0):.1f} ms, "
+            f"steps={grp['steps'].mean():.1f}±{grp['steps'].std(ddof=1):.1f}, "
+            f"lat_mean={lats.mean():.1f}±{lats.std(ddof=1):.1f} ms, "
             f"lat_median={np.median(lats):.1f} ms, min={lats.min():.1f}, max={lats.max():.1f}, "
             f"collisions_total={grp['collisions'].sum()}"
         )
     ollama_df = raw_df[raw_df["method"] == "ollama:qwen3:1.7b"].reset_index(drop=True)
     cold = ollama_df.iloc[:9]["plan_latency_ms"]
     warm = ollama_df.iloc[9:]["plan_latency_ms"]
-    print(f"Ollama runs 1-9 (transição GPU): {cold.mean():.1f} ± {cold.std(ddof=0):.1f} ms")
-    print(f"Ollama runs 10-20 (regime permanente): {warm.mean():.1f} ± {warm.std(ddof=0):.1f} ms (mediana {np.median(warm):.1f} ms)")
+    print(f"Ollama runs 1-9 (transição GPU): {cold.mean():.1f} ± {cold.std(ddof=1):.1f} ms")
+    print(f"Ollama runs 10-20 (regime permanente): {warm.mean():.1f} ± {warm.std(ddof=1):.1f} ms (mediana {np.median(warm):.1f} ms)")
 
     gem_df = raw_df[(raw_df["method"] == "gemini:gemini-3.5-flash-lite") & (raw_df["valid_bt"] == 1)]
     print(f"Gemini runs válidas (19/20): lat_mean={gem_df['plan_latency_ms'].mean():.1f} ms, mediana={np.median(gem_df['plan_latency_ms']):.1f} ms")
@@ -66,7 +66,22 @@ def make_benchmark_figure(raw_df: pd.DataFrame, summary_df: pd.DataFrame, lang: 
     x = np.arange(len(order))
 
     # Painel (a): Taxa de sucesso
-    bars = axes[0].bar(x, sub["success_rate_pct"], width=0.55, color=colors, edgecolor="#2c3e50", linewidth=0.7)
+    # IC de 95% de Wilson para a proporção de sucesso (n = 20 por abordagem)
+    z = 1.96
+    ci_lo, ci_hi = [], []
+    for m in order:
+        s = raw_df[raw_df["method"] == m]["success"]
+        k, n = int(s.sum()), len(s)
+        ph = k / n
+        d = 1 + z * z / n
+        c = (ph + z * z / (2 * n)) / d
+        h = z * np.sqrt(ph * (1 - ph) / n + z * z / (4 * n * n)) / d
+        ci_lo.append(100 * (ph - (c - h)))
+        ci_hi.append(100 * ((c + h) - ph))
+    bars = axes[0].bar(
+        x, sub["success_rate_pct"], width=0.55, color=colors, edgecolor="#2c3e50", linewidth=0.7,
+        yerr=np.vstack([ci_lo, ci_hi]), capsize=4, error_kw={"elinewidth": 1.0},
+    )
     axes[0].set_xticks(x)
     axes[0].set_xticklabels(labels, fontsize=8.5)
     axes[0].set_ylim(0, 115)
@@ -77,17 +92,21 @@ def make_benchmark_figure(raw_df: pd.DataFrame, summary_df: pd.DataFrame, lang: 
         txt = f"{val:.1f}%".replace(".", ",") if lang == "pt" else f"{val:.1f}%"
         axes[0].text(
             bar.get_x() + bar.get_width() / 2.0,
-            val + 2.5,
+            val / 2.0,
             txt,
             ha="center",
-            va="bottom",
+            va="center",
             fontsize=8.5,
             fontweight="bold",
+            color="white",
         )
 
     # Painel (b): Latência em segundos (média ± DP + pontos reais)
     means_s = sub["latency_ms_mean"].values / 1000.0
-    stds_s = sub["latency_ms_std"].values / 1000.0
+    # DP amostral (ddof=1) calculado a partir dos dados brutos
+    stds_s = np.array([
+        raw_df[raw_df["method"] == m]["plan_latency_ms"].std(ddof=1) / 1000.0 for m in order
+    ])
     yerr_asym = np.vstack([np.minimum(means_s, stds_s), stds_s])
     axes[1].bar(
         x,
