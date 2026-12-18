@@ -1,0 +1,319 @@
+\documentclass[conference,a4paper]{IEEEtran}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english]{babel}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric, arrows.meta, positioning, fit, calc}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+\usepackage{url}
+
+\definecolor{cDark}{RGB}{65,70,78}
+\definecolor{cBlue}{RGB}{25,95,170}
+\definecolor{cTeal}{RGB}{0,125,120}
+\definecolor{cOrange}{RGB}{195,95,15}
+\definecolor{cPurple}{RGB}{120,50,145}
+\definecolor{cGreen}{RGB}{35,130,55}
+\definecolor{cSlate}{RGB}{90,98,108}
+
+% Remove copyright notice and draft headers
+\IEEEoverridecommandlockouts
+\pagestyle{empty}
+
+\begin{document}
+
+\title{Interpretable Mobile Robot Control via Language-Model-Structured Behavior Trees and Visual Perception}
+
+\author{
+\IEEEauthorblockN{Sidnelson Gubert, José Alberto Díaz Amado, and João Erivando Soares Marques}
+\IEEEauthorblockA{Graduate Program in Systems and Products Engineering (PPGESP)\\
+Federal Institute of Bahia (IFBA) -- Vitória da Conquista Campus\\
+Vitória da Conquista, Bahia, Brazil\\
+Email: sidgubert@gmail.com}
+}
+
+\maketitle
+\thispagestyle{empty}
+
+\begin{abstract}
+Translating natural language instructions into executable mobile robot commands requires intermediate representations that remain auditable before deployment and reactive to physical changes during execution. Direct generation of imperative scripts by Large Language Models (LLMs) complicates pre-execution verification and degrades whenever target objects shift after initial planning. This paper presents and evaluates a control architecture that maps natural language instructions into JSON-structured Behavior Trees (BTs), enforces recursive structural validation through Pydantic schemas, and compiles valid plans into reactive \texttt{py\_trees} controllers driven by continuous YOLO11n visual feedback. The system implements a dual-backend planning layer that enables direct comparison between local inference on memory-constrained consumer hardware (6~GB VRAM via Ollama running \texttt{qwen3:1.7b}) and free-tier cloud inference (\texttt{gemini-3.5-flash-lite}), while specifying a one-to-one architectural mapping to ROS~2 nodes and interfaces. Quantitative evaluation across four scenarios covering object fetching, base return, distractor rejection, and mid-mission dynamic object displacement (20 runs per method) yielded a 50.0\% success rate for a hardcoded static BT baseline, 95.0\% for the cloud model, and 100.0\% for the local 1.7-billion-parameter model, with zero collisions and steady-state local planning latency of 5.29~$\pm$~0.29~s after GPU warm-up.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Behavior Trees, Large Language Models, Mobile Robotics, Visual Perception, Interpretable Control, ROS~2.
+\end{IEEEkeywords}
+
+\section{Introduction}
+
+Natural language interfaces reduce manual programming effort when specifying missions for autonomous service and inspection robots. When a Large Language Model (LLM) directly synthesizes imperative code or open-loop action sequences, syntax faults, calls to undefined primitives, and the absence of continuous state monitoring compromise execution in dynamic environments \cite{ahn2022saycan,liang2023code}. If a target object moves while the robot is navigating, open-loop plans proceed to the outdated coordinate and fail at grasping, requiring repeated calls to the language model at additional latency cost.
+
+Behavior Trees (BTs) avoid the rigidity of linear plans and the tightly coupled state transitions of Finite State Machines by propagating periodic execution signals (\textit{ticks}) downward from a root node \cite{colledanchise2018bt,iovino2022survey}. Within this hierarchical representation, composite control nodes (\textit{Sequence} and \textit{Selector}) combine instantaneous state checks (\textit{Condition}) with motor routines (\textit{Action}). Whenever a perceptual precondition becomes false mid-mission, execution reverts automatically to the exploration or approach branch on the next cycle without human intervention or symbolic replanning.
+
+Chekam \textit{et al.} \cite{chekam2025interpretable} recently demonstrated the use of LLMs to assemble structured BTs for human-robot interaction, triggering modular person-tracking and gesture-recognition plugins with an average cognition-to-execution accuracy of 94\%. Two practical engineering questions remain open for autonomous deployment on resource-constrained mobile platforms. The first concerns identifying the minimum parameter scale at which a local language model—sharing a single 6~GB VRAM consumer GPU with the visual detector—can synthesize valid recursive trees without task-specific fine-tuning. The second involves closing the perception-to-condition loop with real-time object detection under mid-trajectory positional perturbations and distractor objects.
+
+This work addresses both questions through an end-to-end control pipeline combining structured LLM-based BT synthesis, strict recursive schema validation, convolutional object detection from the YOLO family \cite{redmon2016yolo}, and 2D kinematic simulation mapped directly to ROS~2 equivalents \cite{macenski2022ros2}. The specific contributions of this study are:
+\begin{itemize}
+    \item a recursive Pydantic validation schema coupled to an automated JSON$\rightarrow$\texttt{py\_trees} compiler that restricts generated trees to four perceptual conditions and five motor actions verified prior to execution;
+    \item an interchangeable dual-backend planning module supporting local Ollama inference (\texttt{qwen3:1.7b}) and remote free-tier cloud inference (\texttt{gemini-3.5-flash-lite}), together with an analysis of recursive schema truncation in constrained cloud decoding and empirical scaling tests across 0.6B, 1.7B, and 4B local models;
+    \item closed-loop integration between visual object detection (real YOLO11n inference and accelerated field-of-view sensing) and a semantic blackboard, enabling autonomous re-detection and recovery after sudden target displacement without re-querying the LLM;
+    \item a reproducible benchmark across four scenarios comparing local and cloud planners against a static BT baseline in terms of structural validity, mission success rate, step count, collisions, and planning latency distribution.
+\end{itemize}
+
+\section{Related Work}
+
+Behavior Trees gained widespread adoption in robotics due to their modularity and the clean separation between leaf-level actuation primitives and hierarchical control composition \cite{colledanchise2018bt}. The literature review by Iovino \textit{et al.} \cite{iovino2022survey} cataloged over one hundred applications across manipulation, ground mobile robots, and aerial vehicles, noting that automated BT synthesis historically relied on PDDL symbolic planners, genetic programming, or reinforcement learning—approaches requiring either formal domain predicates or extensive simulated rollouts.
+
+With the emergence of foundation language models, early embodied-control studies sought to ground linguistic predictions in physical robot capabilities. In SayCan, Ahn \textit{et al.} \cite{ahn2022saycan} weighted the language probability of candidate skills by learned affordance value functions to assemble sequential plans. Liang \textit{et al.} \cite{liang2023code} introduced \textit{Code as Policies}, prompting LLMs to emit executable Python policies calling perception and control APIs. Although expressive, unconstrained code synthesis obscures visual auditability of the resulting controller and delegates error-recovery loops entirely to generated script logic.
+
+To retain runtime verifiability and cyclic reactivity, subsequent research adopted BTs directly as the target representation for language models. Lykov and Tsetserukou \cite{lykov2023llmbrain} proposed LLM-BRAIn, fine-tuning an Alpaca~7B backbone on synthetic instruction-tree pairs to generate onboard XML behavior trees. Cao and Lee \cite{cao2023btllm} designed phase-step prompts paired with embedding retrieval to synthesize BTs via GPT-3 across cross-domain tasks. Focusing on onboard feasibility, Izzo, Bardaro, and Matteucci \cite{izzo2024btgenbot} presented BTGenBot at IROS~2024, showing that open models up to 7 billion parameters fine-tuned via LoRA adapters produce syntactically valid trees across navigation and manipulation benchmarks.
+
+Our formulation builds directly upon Chekam \textit{et al.} \cite{chekam2025interpretable}, who established structured LLM-generated BTs as an interpretable control layer linking conversational user prompts to modular robotic plugins. Whereas Chekam \textit{et al.} evaluated human-robot interaction tasks centered on person tracking and hand-gesture recognition, our study extends their framework along three directions: (i) it eliminates supervised fine-tuning by pairing a single disjoint few-shot example with strict recursive Pydantic type enforcement on compact Qwen3 models \cite{yang2025qwen3}; (ii) it binds YOLO object detection \cite{redmon2016yolo} directly to spatial and grasping BT condition nodes to test mid-mission recovery under abrupt target displacement; and (iii) it quantifies the operational trade-off between deterministic local execution on a 6~GB GPU and free-tier cloud planning.
+
+\section{Background and Methodology}
+
+\begin{figure*}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+    font=\footnotesize\sffamily,
+    node distance=0.55cm and 0.65cm,
+    box/.style={draw=#1, fill=#1!8, rounded corners=3pt, thick, align=center, minimum height=1.05cm, inner sep=5pt},
+    ros/.style={font=\scriptsize\ttfamily, text=black!75, align=center},
+    arr/.style={-{Stealth[length=2.2mm, width=1.6mm]}, thick, draw=black!75}
+]
+    % Block 1: Instruction
+    \node[box=cDark, minimum width=2.45cm] (instr) {\textbf{Natural Instruction}\\{\scriptsize E.g., ``Locate the cup}\\{\scriptsize and return to base''}};
+
+    % Block 2: Dual Planner
+    \node[box=cBlue, right=1.15cm of instr, minimum width=3.3cm] (llm) {\textbf{Dual LLM Planner}\\{\scriptsize Local: Ollama (\texttt{qwen3:1.7b})}\\{\scriptsize Cloud: \texttt{gemini-3.5-flash-lite}}};
+
+    % Block 3: Pydantic Validator
+    \node[box=cTeal, right=1.25cm of llm, minimum width=2.95cm] (schema) {\textbf{Structural Validator}\\{\scriptsize Pydantic Schema}\\{\scriptsize \texttt{BehaviorTreePlan} (JSON)}};
+
+    % Block 4: BT Executor
+    \node[box=cOrange, right=1.45cm of schema, minimum width=3.15cm] (bt) {\textbf{BT Compiler \& Executor}\\{\scriptsize \texttt{py\_trees} (\texttt{memory=False})}\\{\scriptsize 4 Conditions $\mid$ 5 Actions}};
+
+    % Block 5: 2D Simulator
+    \node[box=cPurple, below=1.0cm of bt, minimum width=3.15cm] (sim) {\textbf{2D Environment \& Kinematics}\\{\scriptsize Contour-memory obstacle avoidance}\\{\scriptsize Dynamic perturbation at step $k$}};
+
+    % Block 6: Visual Perception
+    \node[box=cGreen, below=1.0cm of schema, minimum width=2.95cm] (perc) {\textbf{Visual Perception}\\{\scriptsize Ultralytics \texttt{yolo11n.pt}}\\{\scriptsize or FOV Sensor ($r = 4.2$~m)}};
+
+    % Block 7: Blackboard
+    \node[box=cSlate, below=1.0cm of llm, minimum width=3.3cm] (bb) {\textbf{Semantic Map (\textit{Blackboard})}\\{\scriptsize \texttt{known\_objects[label] = (x, y)}}\\{\scriptsize \texttt{robot\_pos}, \texttt{holding}}};
+
+    % Main arrows
+    \draw[arr] (instr) -- node[above, font=\scriptsize]{Text} (llm);
+    \draw[arr] (llm) -- node[above, font=\scriptsize]{JSON} (schema);
+    \draw[arr] (schema) -- node[above, font=\scriptsize]{Valid BT} (bt);
+    \draw[arr] (bt) -- node[right, font=\scriptsize]{Commands ($\Delta x, \Delta y$)} (sim);
+    \draw[arr] (sim) -- node[below, font=\scriptsize]{BGR Frame} (perc);
+    \draw[arr] (perc) -- node[below, font=\scriptsize]{Detections} (bb);
+    \draw[arr] (bb.north) -- ++(0,0.40) -| node[pos=0.25, above, font=\scriptsize]{Queried every \textit{tick()}} ([xshift=-0.55cm]bt.south);
+
+    % ROS 2 Labels
+    \node[ros, above=0.08cm of llm] {/llm\_bt\_planner\_node (/generate\_bt)};
+    \node[ros, above=0.08cm of bt] {/bt\_executor\_node (py\_trees\_ros)};
+    \node[ros, below=0.08cm of perc] {/yolo\_perception\_node};
+    \node[ros, below=0.08cm of sim] {Gazebo + Nav2 (/cmd\_vel, /odom)};
+\end{tikzpicture}%
+}
+\caption{Proposed system architecture integrating dual-backend structured BT synthesis (local/cloud), recursive Pydantic validation, reactive \texttt{py\_trees} execution, and visual blackboard feedback, annotated with equivalent ROS~2 nodes and communication interfaces.}
+\label{fig:architecture}
+\end{figure*}
+
+The proposed architecture decouples mission operation into an asynchronous structured synthesis stage (invoked once upon receiving a natural language instruction) and a synchronous closed-loop perception-and-control cycle, as depicted in Fig.~\ref{fig:architecture}. Decoupling these stages ensures that language model inference latency never stalls the low-level motion controller.
+
+\subsection{Reactive Behavior Tree Formulation}
+
+A Behavior Tree is a directed acyclic tree in which a periodic execution signal (\textit{tick}) originates at the root and traverses branches depth-first \cite{colledanchise2018bt}. Every node returns one of three discrete statuses to its parent: \texttt{SUCCESS}, \texttt{FAILURE}, or \texttt{RUNNING}. Two composite operators are instantiated without internal state memory (\texttt{memory=False} in \texttt{py\_trees}). A \texttt{Sequence} node ($[-]$) evaluates its children from left to right starting at the first child on every cycle, returning \texttt{FAILURE} or \texttt{RUNNING} immediately if any child yields either status, and \texttt{SUCCESS} only when all children succeed. Conversely, a \texttt{Selector} or \textit{Fallback} node ($[\circ]$) polls its children sequentially until one returns \texttt{SUCCESS} or \texttt{RUNNING}, reporting \texttt{FAILURE} solely when every alternative fails.
+
+Stateless composite evaluation guarantees strict reactivity. For each subgoal parameterized by a target object $o$, the tree pairs a perceptual condition node $C(o)$ ahead of its corresponding motor action $A(o)$ inside a \texttt{Selector}, chaining subgoals under a top-level \texttt{Sequence}:
+\begin{equation}
+\mathcal{T}_{\text{mission}} = \text{Seq}\big( \text{Sel}(C_1, A_1),\, \text{Sel}(C_2, A_2),\, \dots,\, \text{Sel}(C_m, A_m) \big).
+\label{eq:bt_pattern}
+\end{equation}
+If the robot has already reached the object ($C_2 = \texttt{SUCCESS}$) at step $t$, and an external disturbance relocates that object at step $t+1$, both the detection condition $C_1$ and proximity condition $C_2$ evaluate to \texttt{FAILURE} as soon as the semantic blackboard updates, routing execution back to exploration ($A_1$) or approach ($A_2$) on the very next control tick.
+
+\subsection{Primitive Grammar and Recursive Validation}
+
+To prevent hallucinated API calls or malformed hierarchies, raw LLM outputs are parsed against the recursive \texttt{BehaviorTreePlan} model defined in Pydantic (\texttt{src/schema.py}). Each \texttt{BTNodeSpec} requires \texttt{name}, \texttt{type} $\in \{\texttt{Sequence}, \texttt{Selector}, \texttt{Condition}, \texttt{Action}\}$, \texttt{primitive}, \texttt{target}, and the recursive list \texttt{children}. A post-parse structural validator enforces two invariants: composite nodes must contain at least one child and \texttt{primitive = null}, whereas leaf nodes must satisfy \texttt{children = []} and reference an identifier from the closed domain primitive sets.
+
+The closed condition set comprises four instantaneous checks over the blackboard: \texttt{IsObjectDetected(target)}, satisfied when the target class is currently registered in semantic memory or held by the gripper; \texttt{IsNearObject(target)}, true when the Euclidean distance to the estimated object coordinate satisfies $d \le 0.65$~m; \texttt{IsHoldingObject(target)}, true while the robot carries the target; and \texttt{IsAtBase}, satisfied within $d \le 0.60$~m of the base station. The action set comprises five behaviors: \texttt{ExploreEnvironment} (patrolling waypoints across all four arena quadrants), \texttt{MoveToObject(target)}, \texttt{PickObject(target)} (enabled within physical reach $d \le 0.80$~m), \texttt{ReturnToBase}, and \texttt{DropObject(target)}.
+
+\subsection{Visual Perception and ROS 2 Architectural Equivalence}
+
+The perception module (\texttt{src/perception.py}) processes the environment through two selectable modes. Under real convolutional inference (\texttt{-{}-use-yolo}), each $640 \times 640$ BGR frame is evaluated by pretrained \texttt{yolo11n.pt} weights at a confidence threshold of 0.35, fusing detected class scores with spatial projection inside the robot's $r_{\text{fov}} = 4.2$~m sensing radius. Under accelerated geometric sensing (used during multi-run statistical benchmarks), the sensor emulates the identical $4.2$~m radial field of view over uncollected objects. To purge stale blackboard entries after environmental changes, whenever the robot enters a $1.5$~m neighborhood around a previously memorized object coordinate without visual confirmation of that label, the stale entry in \texttt{known\_objects} is cleared, prompting the BT to resume active exploration.
+
+\begin{table}[t]
+\centering
+\caption{Architectural Mapping Between Implemented Python Modules and Equivalent ROS 2 Nodes}
+\label{tab:ros2}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}ll>{\raggedright\arraybackslash}p{3.9cm}@{}}
+\toprule
+\textbf{Python Module} & \textbf{ROS 2 Node Equivalent} & \textbf{ROS 2 Interfaces (Topics / Services)} \\
+\midrule
+\texttt{llm\_planner.py} & \texttt{/llm\_bt\_planner\_node} & Service \texttt{/generate\_bt} (\texttt{String} $\rightarrow$ JSON/XML BT) \\
+\addlinespace[3pt]
+\texttt{perception.py} & \texttt{/yolo\_perception\_node} & Subscribes \texttt{/camera/image\_raw}; publishes \texttt{/detections} (\texttt{Detection2DArray}) \\
+\addlinespace[3pt]
+\texttt{bt\_builder.py} & \texttt{/bt\_executor\_node} & \texttt{py\_trees\_ros}; reads \texttt{/detections} and \texttt{/odom}; dispatches goals \\
+\addlinespace[3pt]
+\texttt{simulator.py} & Gazebo + Nav2 & Publishes \texttt{/odom} and \texttt{/camera/image\_raw}; subscribes \texttt{/cmd\_vel} (\texttt{Twist}) \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Although implemented as a standalone Python package for lightweight reproducibility and automated benchmarking, every module maps one-to-one onto a standard ROS~2 graph \cite{macenski2022ros2}, summarized in Table~\ref{tab:ros2}. Under this correspondence, \texttt{bt\_builder.py} translates directly to \texttt{py\_trees\_ros}, while incremental steps in \texttt{move\_towards} correspond to local waypoint goals dispatched to the Nav2 stack.
+
+\section{Implementation and Experimental Setup}
+
+All experiments ran locally on a Debian Linux workstation equipped with an x86\_64 CPU, 32~GB of RAM, and an NVIDIA GeForce RTX~2060 GPU with 6144~MiB of VRAM (operating under a 35~W power cap), running Python~3.13.5, \texttt{py\_trees}~2.6.0, \texttt{Pydantic}~2.14.4, \texttt{Ultralytics}~8.4.247, \texttt{torch}~2.16.0 (CUDA~13.2), \texttt{ollama}~0.6.5, and \texttt{google-genai}~3.11.1.
+
+\subsection{Prompt Design, Constrained Decoding, and Local Scaling}
+
+Preliminary validation of the planning module (\texttt{src/llm\_planner.py}) revealed three technical factors that shaped the final configuration of both generative backends. On local Qwen3 models \cite{yang2025qwen3}, default internal reasoning chains consumed over 120~s generating thinking tokens prior to emitting JSON; under purely zero-shot instructions, compact models also placed primitive identifiers inside the \texttt{name} field (leaving \texttt{primitive} null) and nested children inside leaf nodes. Disabling explicit thinking tokens (\texttt{think=False}, temperature 0.1, \texttt{num\_predict=1024}) and incorporating a single few-shot example in the system prompt using a target class disjoint from all benchmark scenarios (\texttt{"book"}) eliminated both structural faults without leaking test targets.
+
+An asymmetry also emerged in how local and cloud APIs handle recursive grammars. While Ollama enforces the full self-referential JSON Schema exported by Pydantic (\texttt{model\_json\_schema()} passed to \texttt{format}), passing the recursive \texttt{BehaviorTreePlan} class to the \texttt{response\_schema} parameter of the \texttt{google-genai} SDK truncated cyclic \texttt{\$ref} definitions beyond depth two, causing the cloud constrained decoder to output integer literals or \texttt{"..."} placeholders in place of leaf nodes. Setting \texttt{response\_mime\_type="application/json"} guided by the structured system prompt, followed by full client-side recursive Pydantic validation and linear backoff retries for transient \texttt{503/429} cloud errors, restored arbitrary-depth generation.
+
+To select the lightest viable local model on Ollama, three dense variants were evaluated across all four scenarios: \texttt{qwen3:0.6b} (522~MB), \texttt{qwen3:1.7b} (1.4~GB), and \texttt{qwen3:4b} (2.5~GB). The 0.6B model produced syntactically valid trees in all four cases but achieved only a 75\% mission success rate due to failing distractor rejection in scenario~S4. Both the 1.7B and 4B models achieved 100\% mission success in preliminary trials. We selected \texttt{qwen3:1.7b} for the main benchmark because it halves memory footprint and generation time relative to the 4B variant while leaving ample headroom within the 6~GB VRAM budget for concurrent \texttt{yolo11n.pt} execution.
+
+\subsection{Benchmark Scenarios, Simulator, and Baseline}
+
+The 2D simulator (\texttt{src/simulator.py}) models a continuous $10.0 \times 10.0$~m arena with a maximum kinematic step of $0.25$~m per tick and a $0.25$~m collision margin around outer walls and rectangular obstacles. To prevent symmetric local-minimum oscillations in front of walls perpendicular to the line of sight, the \texttt{move\_towards} controller stores the angular sign ($\pm 1$) of the active collision-free deflection ($\pm 0.45$ to $\pm 2.0$~rad) until the direct heading toward the target becomes unobstructed.
+
+\begin{table}[t]
+\centering
+\caption{Experimental Scenarios Evaluated in the $10 \times 10$~m Arena}
+\label{tab:scenarios}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llccp{3.35cm}@{}}
+\toprule
+\textbf{ID} & \textbf{Target} & \textbf{Obst.} & \textbf{Return} & \textbf{Scenario Condition} \\
+\midrule
+S1 & \texttt{bottle} & 1 & No & Basic search and pickup with a chair present in the room \\
+S2 & \texttt{cup} & 1 & Yes & Pickup behind a vertical wall and delivery to base $(1.0,\,1.0)$ \\
+S3 & \texttt{bottle} & 1 & No & Step-35 perturbation: target jumps from $(6.5,\,7.0)$ to $(2.5,\,8.0)$ \\
+S4 & \texttt{cell phone} & 2 & Yes & Explicit distractor rejection (\texttt{chair}), 2 obstacles, base return \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:scenarios} summarizes the four scenarios specified in \texttt{config/scenarios.json}. The evaluation suite (\texttt{src/evaluate.py}) executed five independent repetitions per scenario across three control configurations, totaling 20 runs per method and 60 simulations capped at 180 steps each. The static baseline (\texttt{static\_bt}) consists of a manually coded BT wired exclusively to locate, approach, and pick up \texttt{bottle} without returning to base, representing fixed task controllers lacking semantic adaptation. This baseline was compared against the local planner (\texttt{ollama:qwen3:1.7b}) running on the RTX~2060 under JSON Schema constraints and the remote planner (\texttt{gemini:gemini-3.5-flash-lite}) queried via Google AI Studio's free tier.
+
+\section{Results and Discussion}
+
+Table~\ref{tab:results} reports the aggregated metrics across all 60 benchmark runs computed directly from \texttt{results/benchmark\_raw.csv} and \texttt{results/benchmark\_summary.csv}. Figure~\ref{fig:benchmark} displays mission success rates alongside the full dispersion of individual BT synthesis latencies.
+
+\begin{table}[t]
+\centering
+\caption{Aggregated Quantitative Performance Across 4 Scenarios (5 Repetitions per Scenario, $N = 20$ per Method)}
+\label{tab:results}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+\textbf{Method} & \textbf{Valid BT} & \textbf{Success} & \textbf{Steps} & \textbf{Mean Lat.} & \textbf{Med. Lat.} \\
+ & \textbf{(\%)} & \textbf{(\%)} & \textbf{(Mean$\pm$SD)} & \textbf{(s)} & \textbf{(s)} \\
+\midrule
+\texttt{static\_bt} & 100.0 & 50.0 & 115.8 $\pm$ 64.9 & 0.00 $\pm$ 0.00 & 0.00 \\
+\texttt{qwen3:1.7b} & \textbf{100.0} & \textbf{100.0} & \textbf{62.0 $\pm$ 17.1} & 17.41 $\pm$ 13.47 & \textbf{5.82} \\
+\texttt{gemini-3.5-lite} & 95.0 & 95.0 & 68.1 $\pm$ 30.8 & \textbf{12.72 $\pm$ 13.10} & 7.80 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/benchmark_en.pdf}
+\caption{Experimental comparison across the static BT baseline, local \texttt{qwen3:1.7b} via Ollama, and cloud \texttt{gemini-3.5-flash-lite}: (a) overall mission success rate; (b) mean $\pm$ standard deviation and individual scatter of the 20 BT generation latencies.}
+\label{fig:benchmark}
+\end{figure}
+
+\subsection{Task Generalization and Trajectory Efficiency}
+
+The static baseline completed 50.0\% of missions (10/20 runs), succeeding in scenarios S1 (39 steps) and S3 (64 steps), where the goal matched its hardcoded \texttt{bottle} target without base delivery. In scenarios S2 and S4, its inability to retarget perception toward \texttt{cup} or \texttt{cell phone} and the absence of \texttt{IsAtBase}, \texttt{ReturnToBase}, and \texttt{DropObject} branches caused every run to time out at 180 steps, raising its mean trajectory length to 115.8~$\pm$~64.9 steps.
+
+The local planner \texttt{ollama:qwen3:1.7b} achieved 100.0\% structural validity (20/20 trees passing Pydantic verification) and 100.0\% mission completion, averaging 62.0~$\pm$~17.1 steps with zero collisions across all 20 trajectories. Within each scenario, every synthesized tree converged to identical deterministic step counts: 39 steps in S1, 58 steps in S2 (skirting the vertical barrier outbound and inbound), 64 steps in S3, and 87 steps in S4 (ignoring the \texttt{chair} distractor at $(3.0,\,2.0)$ and navigating around two obstacles to reach $(8.5,\,8.0)$).
+
+The cloud model \texttt{gemini-3.5-flash-lite} recorded 95.0\% structural validity and 95.0\% mission success (19/20 runs). Across all 19 valid runs, its compiled trees matched the exact step counts of the local model (39, 58, 64, and 87 steps, zero collisions). The single failure occurred on run~4 of scenario~S2, when the free-tier endpoint returned persistent overload errors (\texttt{503 UNAVAILABLE}) across all five retry attempts (48.23~s elapsed before aborting), which the evaluation protocol penalized as a 180-step failed run.
+
+\subsection{Reactivity Under Dynamic Perturbation and Visual Feedback}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/sim_s3_en.png}
+\caption{Reactive execution in scenario S3 (\texttt{S3\_dynamic\_perturbation}): (a) at step 34, the robot navigates around the central obstacle toward the bottle detected at $(6.5,\,7.0)$; (b) after the bottle shifts abruptly to $(2.5,\,8.0)$ at step 35, the BT invalidates proximity, resumes visual exploration, and completes pickup at step 64 without re-querying the LLM.}
+\label{fig:sim_s3}
+\end{figure}
+
+Runtime recovery from unmodeled environmental changes is illustrated by scenario S3 in Fig.~\ref{fig:sim_s3}. After detecting the bottle initially placed at $(6.5,\,7.0)$ and approaching it through step 34, the simulator relocates the bottle to $(2.5,\,8.0)$ at step 35 and clears the stale coordinate. On the immediate next tick, \texttt{IsObjectDetected} returns \texttt{FAILURE}, activating \texttt{ExploreEnvironment} inside the first \texttt{Selector} without issuing any new LLM request. Once the $4.2$~m visual sensing radius sweeps across the upper-left quadrant, \texttt{known\_objects["bottle"]} updates, \texttt{IsObjectDetected} returns \texttt{SUCCESS}, and control transitions directly to \texttt{MoveToObject} and \texttt{PickObject}, completing pickup at step 64.
+
+During full-stack execution with real convolutional detection (\texttt{-{}-use-yolo}) and simultaneous MP4 recording while \texttt{qwen3:1.7b} remained resident on the same 6~GB RTX~2060 GPU, \texttt{yolo11n.pt} achieved a per-frame inference latency of $11.38 \pm 0.28$~ms ($640 \times 640$ resolution, 87.9~FPS), confirming that visual object detection and compact generative planning coexist comfortably within consumer onboard memory budgets.
+
+\subsection{Local versus Cloud Latency Analysis and Limitations}
+
+Inspecting the bimodal scatter of the local planner in Fig.~\ref{fig:benchmark}(b) highlights an important hardware characteristic on power-capped GPUs. Across the first 9 benchmark runs (\texttt{S1} runs 1--5 and \texttt{S2} runs 1--4), power-state transition under the 35~W limit combined with initial JSON Schema GBNF grammar compilation yielded a latency of $32.22 \pm 2.10$~s. From the tenth run onward (\texttt{S2} run 5 through \texttt{S4} run 5, spanning 11 consecutive runs), local inference stabilized into a steady-state regime averaging $5.29 \pm 0.29$~s with a median of $5.15$~s (minimum $4.98$~s).
+
+By contrast, \texttt{gemini-3.5-flash-lite} achieved lower minimum latencies ($1.50$~s under uncongested conditions) and a lower overall mean ($12.72 \pm 13.10$~s; median $7.80$~s, or $7.15$~s across the 19 valid runs), yet exhibited pronounced long-tail variance ($18.64$~s to $48.23$~s) driven by rate limiting and external demand spikes. For autonomous mobile robots operating in facilities with intermittent connectivity, the predictable $\sim 5.3$~s warm latency and 100\% availability of the local 1.7B model provide a clear operational advantage.
+
+Three limitations bound the scope of these findings. First, the simulator uses planar 2D kinematics without contact grasping dynamics or 3D partial visual occlusion across obstacles. Second, hybrid YOLO integration projects real 2D convolutional class detections onto simulated radial range coordinates, leaving physical RGB-D depth registration for hardware deployment. Third, control synthesis operates over a fixed vocabulary of nine primitives; instructions demanding motor skills outside this set are rejected by the Pydantic validator rather than synthesized at the low-level control layer.
+
+\section{Conclusion and Future Work}
+
+This paper presented an interpretable mobile robot control architecture that compiles natural language instructions into recursively validated Behavior Trees closed around real-time visual perception. Empirical evaluation showed that a compact 1.7-billion-parameter open model (\texttt{qwen3:1.7b}), guided by a single disjoint few-shot prompt and JSON Schema grammar constraints on a 6~GB local GPU, matched the structural quality of a cloud model (\texttt{gemini-3.5-flash-lite}) and doubled the success rate of a static BT baseline (100.0\% versus 50.0\%), sustaining $5.29 \pm 0.29$~s steady-state planning latency alongside $11.38 \pm 0.28$~ms per-frame YOLO11n inference.
+
+Future work includes deploying the four mapped modules onto a physical differential-drive robot running ROS~2, \texttt{py\_trees\_ros}, Nav2, and an RGB-D camera; introducing localized subtree repair when physical preconditions fail beyond a timeout threshold; and evaluating closed-loop reactivity under partial visual occlusion and variable lighting.
+
+\section*{Acknowledgment and AI Usage Disclosure}
+
+The authors thank the Graduate Program in Systems and Products Engineering (PPGESP) at the Federal Institute of Bahia (IFBA), Vitória da Conquista Campus. In accordance with academic transparency guidelines on generative Artificial Intelligence, the authors declare that LLM-based coding and writing assistants (Google Gemini / Antigravity integrated into VS Code) were used to assist in refactoring and debugging simulation and evaluation scripts, generating plots from experimental CSV logs, and checking grammar and LaTeX/IEEEtran formatting. Furthermore, \texttt{qwen3:1.7b} (via Ollama) and \texttt{gemini-3.5-flash-lite} (via Google AI Studio) served as the primary experimental subjects evaluated in the benchmark. All executed experiments, numerical results, architectural decisions, bibliographic citations, and final prose across Sections~I through~VI were inspected, verified, and approved by the authors, who bear full scientific responsibility for this work.
+
+\IEEEtriggeratref{8}
+\begin{thebibliography}{11}
+
+\bibitem{chekam2025interpretable}
+I.~M. Chekam, I.~Pastor-Martinez, A.~Tourani, J.~A. Mill{\'a}n-Romera, L.~Ribeiro, P.~M. Bastos~Soares, H.~Voos, and J.~L. Sanchez-Lopez, ``Interpretable robot control via structured behavior trees and large language models,'' \emph{IEEE Access}, vol.~13, pp. 200905--200916, 2025.
+
+\bibitem{colledanchise2018bt}
+M.~Colledanchise and P.~{\"O}gren, \emph{Behavior Trees in Robotics and AI: An Introduction}. Boca Raton, FL, USA: CRC Press, 2018.
+
+\bibitem{iovino2022survey}
+M.~Iovino, E.~Scukins, J.~Styrud, P.~{\"O}gren, and C.~Smith, ``A survey of Behavior Trees in robotics and AI,'' \emph{Robotics and Autonomous Systems}, vol.~154, p. 104096, 2022.
+
+\bibitem{ahn2022saycan}
+M.~Ahn \emph{et~al.}, ``Do as I can, not as I say: Grounding language in robotic affordances,'' in \emph{Proc. Conf. Robot Learning (CoRL)}, Auckland, New Zealand, 2022, arXiv:2204.01691.
+
+\bibitem{liang2023code}
+J.~Liang, W.~Huang, F.~Xia, P.~Xu, K.~Hausman, B.~Ichter, P.~Florence, and A.~Zeng, ``Code as policies: Language model programs for embodied control,'' in \emph{Proc. IEEE Int. Conf. Robotics and Automation (ICRA)}, London, U.K., 2023, pp. 9493--9500.
+
+\bibitem{lykov2023llmbrain}
+A.~Lykov and D.~Tsetserukou, ``LLM-BRAIn: AI-driven fast generation of robot behaviour tree based on large language model,'' \emph{arXiv preprint arXiv:2305.19352}, 2023.
+
+\bibitem{cao2023btllm}
+Y.~Cao and C.~S.~G. Lee, ``Robot behavior-tree-based task generation with large language models,'' in \emph{Proc. AAAI Fall Symp. Artificial Intelligence for Human-Robot Interaction (AI-HRI)}, CEUR Workshop Proc., vol.~3585, 2023.
+
+\bibitem{izzo2024btgenbot}
+R.~A. Izzo, G.~Bardaro, and M.~Matteucci, ``BTGenBot: Behavior tree generation for robotic tasks with lightweight LLMs,'' in \emph{Proc. IEEE/RSJ Int. Conf. Intelligent Robots and Systems (IROS)}, Abu Dhabi, UAE, 2024, arXiv:2403.12761.
+
+\bibitem{redmon2016yolo}
+J.~Redmon, S.~Divvala, R.~Girshick, and A.~Farhadi, ``You only look once: Unified, real-time object detection,'' in \emph{Proc. IEEE Conf. Computer Vision and Pattern Recognition (CVPR)}, Las Vegas, NV, USA, 2016, pp. 779--788.
+
+\bibitem{macenski2022ros2}
+S.~Macenski, T.~Foote, B.~Gerkey, C.~Lalancette, and W.~Woodall, ``Robot Operating System 2: Design, architecture, and uses in the wild,'' \emph{Science Robotics}, vol.~7, no.~66, p. eabm6074, 2022.
+
+\bibitem{yang2025qwen3}
+A.~Yang \emph{et~al.}, ``Qwen3 technical report,'' \emph{arXiv preprint arXiv:2505.09388}, 2025.
+
+\end{thebibliography}
+
+\end{document}

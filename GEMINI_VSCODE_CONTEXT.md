@@ -122,18 +122,18 @@ python -m src.evaluate --providers ollama gemini --runs 5
 - [x] Rodar o benchmark completo (`python -m src.evaluate --providers ollama gemini --runs 5`) e salvar os resultados reais em `results/`.
 - [x] Gravar o vídeo final da demonstração (até 3 min) em `media/ESP004_Gubert_Demo.mp4` (`--provider ollama --use-yolo`).
 
-### Fase B — Artigo Científico em LaTeX (Modelo IEEE / CROS 2027)
-- [ ] Criar pasta `paper/` com template IEEE Conference (A4, 2 colunas), sem texto de orientação nem linha de copyright.
-- [ ] Redigir versão em **Português** (`paper/artigo_pt.tex`, 4 a 6 páginas) contendo:
-  - Resumo (150–250 palavras) + 4–6 Palavras-chave.
+### Fase B — Artigo Científico em LaTeX (Modelo IEEE / CROS 2027) [CONCLUÍDA]
+- [x] Criar pasta `paper/` com template IEEE Conference (A4, 2 colunas), sem texto de orientação nem linha de copyright.
+- [x] Redigir versão em **Português** (`paper/artigo_pt.tex` e `paper/artigo_pt.pdf`, 6 páginas) contendo:
+  - Resumo (223 palavras) + 6 Palavras-chave.
   - I. Introdução (motivação, problema, objetivo e lista explícita de contribuições).
-  - II. Trabalhos Relacionados (citar e discutir **[S3]** `arXiv:2508.09621` e trabalhos correlatos de BT + LLM + Percepção; mínimo de 8 referências no estilo IEEE).
-  - III. Fundamentação e Metodologia (diagrama de arquitetura, esquema estruturado da BT e tabela de mapeamento ROS 2).
-  - IV. Implementação e Experimentos (plataforma, 4 cenários, métricas e linha de base `static_bt`).
-  - V. Resultados e Discussão (tabela com média ± desvio-padrão do `benchmark_summary.csv`, gráfico `benchmark_chart.png`, análise de latência local vs. nuvem e limitações).
+  - II. Trabalhos Relacionados (citação e discussão de **[S3]** `arXiv:2508.09621` / *IEEE Access* 2025 e 11 referências verificadas no estilo IEEE).
+  - III. Fundamentação e Metodologia (diagrama vetorial TikZ de arquitetura, esquema estruturado da BT e tabela de mapeamento ROS 2).
+  - IV. Implementação e Experimentos (plataforma, 4 cenários, métricas, seleção empírica 0,6B/1,7B/4B e linha de base `static_bt`).
+  - V. Resultados e Discussão (tabela com média ± desvio-padrão e mediana de `benchmark_raw.csv`/`benchmark_summary.csv`, figuras `benchmark_pt.pdf` e `sim_s3_pt.png`, análise de latência local vs. nuvem e limitações).
   - VI. Conclusão e Trabalhos Futuros.
-  - Agradecimentos: **incluir declaração de uso de IA (Anexo B do Guia)** especificando ferramentas e seções revisadas.
-- [ ] Traduzir integralmente para **Inglês** (`paper/artigo_en.tex`, 4 a 6 páginas), incluindo tradução dos rótulos das figuras/gráficos.
+  - Agradecimentos: declaração explícita de uso de IA (Anexo B do Guia) especificando ferramentas e seções revisadas.
+- [x] Traduzir integralmente para **Inglês** (`paper/artigo_en.tex` e `paper/artigo_en.pdf`, 6 páginas, Abstract com 186 palavras), incluindo tradução dos rótulos das figuras e diagramas (`benchmark_en.pdf` e `sim_s3_en.png`).
 
 ### Fase C — Apresentação (15 minutos) e Entrega
 - [ ] Montar slides (`ESP004_Gubert_Apresentacao.pdf`, fonte $\ge 20	ext{ pt}$) seguindo o roteiro de 8 blocos do guia (14,5 min total, incluindo vídeo de até 3 min).

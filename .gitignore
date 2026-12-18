@@ -16,6 +16,17 @@ __pycache__/
 # Vídeos temporários de teste
 media/demo_mock.mp4
 
+# Arquivos auxiliares de compilação LaTeX
+*.aux
+*.log
+*.out
+*.bbl
+*.blg
+*.toc
+*.fdb_latexmk
+*.fls
+*.synctex.gz
+
 # Configurações locais de editor / SO
 .vscode/
 .DS_Store
