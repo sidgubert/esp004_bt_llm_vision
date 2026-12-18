@@ -51,6 +51,6 @@ Status em 18/12/2026. Os itens 1 a 7 foram aplicados em [artigo_pt.tex](paper/ar
 
 ### Ainda em aberto (decisão dos autores)
 - [ ] E-mails dos coautores: hoje só aparece o do primeiro autor.
-- [ ] O resumo e a contribuição 3 falam em realimentação perceptual "da rede YOLO11n" e em integração em malha fechada com o YOLO. Pelo código, no modo híbrido o YOLO só atribui o escore de confiança (ver item 1). Vale reformular para não superestimar a contribuição.
-- [ ] Conferir o limite de páginas do CROS 2027 e se o evento aceita `\pagestyle{empty}`.
+- [x] Resumo, contribuição 3 e fim dos Trabalhos Relacionados reformulados. Antes, diziam que o YOLO11n fechava a malha com o *blackboard*; pelo código, no modo híbrido ele só atribui o escore de confiança (ver item 1). Agora a realimentação vem do sensor geométrico, e o YOLO11n aparece como medição separada (11,45 ± 1,85 ms por quadro, com o modelo local na mesma GPU), com a presença dos objetos vinda do sensor geométrico. Os dois artigos continuam com 6 páginas.
+- [ ] Conferir o limite de páginas do CROS 2027, o limite de palavras do resumo e se o evento aceita `\pagestyle{empty}`. O resumo do PT tem 293 palavras (272 antes da frase sobre o YOLO); o do EN, 247. O IEEE recomenda de 150 a 250.
 - [ ] (Opcional) P0-10, opção 2: reexecutar o benchmark em ordem aleatória, com telemetria da GPU.
