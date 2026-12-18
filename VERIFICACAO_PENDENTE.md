@@ -52,5 +52,6 @@ Status em 18/12/2026. Os itens 1 a 7 foram aplicados em [artigo_pt.tex](paper/ar
 ### Ainda em aberto (decisão dos autores)
 - [ ] E-mails dos coautores: hoje só aparece o do primeiro autor.
 - [x] Resumo, contribuição 3 e fim dos Trabalhos Relacionados reformulados. Antes, diziam que o YOLO11n fechava a malha com o *blackboard*; pelo código, no modo híbrido ele só atribui o escore de confiança (ver item 1). Agora a realimentação vem do sensor geométrico, e o YOLO11n aparece como medição separada (11,45 ± 1,85 ms por quadro, com o modelo local na mesma GPU), com a presença dos objetos vinda do sensor geométrico. Os dois artigos continuam com 6 páginas.
-- [ ] Conferir o limite de páginas do CROS 2027, o limite de palavras do resumo e se o evento aceita `\pagestyle{empty}`. O resumo do PT tem 293 palavras (272 antes da frase sobre o YOLO); o do EN, 247. O IEEE recomenda de 150 a 250.
+- [x] Resumo do PT reduzido de 293 para 245 palavras só com mudanças de redação, sem perder conteúdo; segue equivalente ao do EN (247 palavras). O IEEE recomenda de 150 a 250.
+- [ ] Conferir o limite de páginas do CROS 2027, se o evento fixa outro limite para o resumo e se aceita `\pagestyle{empty}`.
 - [ ] (Opcional) P0-10, opção 2: reexecutar o benchmark em ordem aleatória, com telemetria da GPU.
