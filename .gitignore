@@ -26,7 +26,12 @@ media/demo_mock.mp4
 *.fdb_latexmk
 *.fls
 *.synctex.gz
+*.nav
+*.snm
 
 # Configurações locais de editor / SO
 .vscode/
 .DS_Store
+
+# Arquivos temporários do LibreOffice
+.~lock.*#

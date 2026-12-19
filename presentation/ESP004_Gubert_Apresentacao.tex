@@ -1,0 +1,581 @@
+% !TeX program = pdflatex
+\documentclass[aspectratio=169, 11pt]{beamer}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{tgheros}
+\renewcommand{\familydefault}{\sfdefault}
+
+\usepackage[brazil]{babel}
+\usepackage{tikz}
+\usetikzlibrary{calc, positioning, shapes.geometric, arrows.meta}
+\usepackage{graphicx}
+
+% Exact Template Palette
+\definecolor{bgWhite}{HTML}{FFFFFF}
+\definecolor{textDark}{HTML}{0F172A}
+\definecolor{textMuted}{HTML}{374151}
+\definecolor{ifbaGreen}{HTML}{00843D}
+\definecolor{ifbaDarkGreen}{HTML}{006830}
+\definecolor{ifbaYellow}{HTML}{F5A623}
+\definecolor{ifbaBrown}{HTML}{8A5300}
+\definecolor{cardGreenBg}{HTML}{F3F7F4}
+\definecolor{cardYellowBg}{HTML}{FEF7E6}
+\definecolor{alertRed}{HTML}{B91C1C}
+\definecolor{lineGray}{HTML}{E5E7EB}
+
+% Beamer clean setup (16cm x 9cm exact 16:9)
+\usetheme{default}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{headline}{}
+\setbeamertemplate{footline}{}
+\setbeamersize{text margin left=0cm, text margin right=0cm}
+\setbeamercolor{background canvas}{bg=bgWhite}
+\setbeamercolor{normal text}{fg=textDark}
+
+% Macro for the PPGESP / IFBA Hexagonal C Logo
+\newcommand{\ppgespLogo}[2]{% #1 = x, #2 = y
+  \begin{scope}[shift={(#1,#2)}]
+    \fill[ifbaGreen]
+      (0.55, 0.95) -- (0.10, 0.70) -- (0.10, 0.25) -- (0.55, 0.00) -- (0.68, 0.08) --
+      (0.28, 0.30) -- (0.28, 0.65) -- (0.68, 0.87) -- cycle;
+    \fill[ifbaYellow]
+      (0.55, 0.80) -- (0.33, 0.67) -- (0.33, 0.28) -- (0.55, 0.15) -- (0.88, 0.33) --
+      (0.75, 0.42) -- (0.55, 0.31) -- (0.48, 0.35) -- (0.48, 0.60) -- (0.55, 0.64) --
+      (0.75, 0.53) -- (0.88, 0.62) -- cycle;
+  \end{scope}
+}
+
+% Standard Header for Slides 2-12
+\newcommand{\slideHeader}[2]{% #1 = Eyebrow, #2 = Title
+  \node[anchor=north west, font=\scriptsize\bfseries, text=ifbaGreen] at (0.85, 8.38) {#1};
+  \node[anchor=north west, font=\LARGE\bfseries, text=textDark] at (0.85, 7.98) {#2};
+  \begin{scope}[shift={(14.55, 7.75)}, scale=0.88]
+    \ppgespLogo{0}{0}
+  \end{scope}
+}
+
+\begin{document}
+
+% ==============================================================================
+% SLIDE 1: CAPA
+% ==============================================================================
+\begin{frame}[plain]
+\begin{tikzpicture}[remember picture, overlay, shift={(current page.south west)}]
+  % Top-left PPGESP Logo + Text
+  \begin{scope}[shift={(0.75, 7.55)}, scale=1.05]
+    \ppgespLogo{0}{0}
+  \end{scope}
+  \node[anchor=north west, align=left, font=\footnotesize, text=textMuted] at (1.85, 8.62) {
+    PROGRAMA DE\\[-2pt]
+    PÓS-GRADUAÇÃO EM\\[-1pt]
+    \textbf{\color{textDark}\normalsize ENGENHARIA DE SISTEMAS}\\[-1pt]
+    \textbf{\color{textDark}\normalsize E PRODUTOS}
+  };
+
+  % Top-right Pill Badge
+  \fill[cardGreenBg, rounded corners=11pt] (13.15, 7.65) rectangle (15.15, 8.15);
+  \node[font=\scriptsize\bfseries, text=ifbaGreen] at (14.15, 7.90) {IFBA $\bullet$ ESP004};
+
+  % Center Hero Card
+  \fill[cardGreenBg, rounded corners=16pt] (0.90, 2.20) rectangle (15.10, 6.80);
+  \node[anchor=north west, font=\scriptsize\bfseries, text=ifbaGreen] at (1.45, 6.32)
+    {ESP004 — SISTEMAS AUTÔNOMOS ROBÓTICOS $\bullet$ PROJETO FINAL};
+  \node[anchor=north west, text width=13.0cm, align=left, font=\fontsize{16}{20}\selectfont\bfseries, text=textDark] at (1.45, 5.85)
+    {Controle Interpretável de Robôs Móveis via Árvores de Comportamento Estruturadas por Modelos de Linguagem e Percepção Visual};
+  \node[anchor=north west, text width=13.0cm, align=left, font=\small, text=textMuted] at (1.45, 3.62)
+    {Geração estruturada em JSON via Ollama/Gemini, validação recursiva Pydantic e execução reativa com \texttt{py\_trees} em malha fechada};
+
+  % Bottom-left Author Info
+  \node[anchor=south west, align=left, font=\normalsize\bfseries, text=textDark] at (0.90, 1.18)
+    {Sidnelson Gubert};
+  \node[anchor=south west, align=left, font=\footnotesize, text=textMuted] at (0.90, 0.75)
+    {sidgubert@gmail.com $\bullet$ Campus Vitória da Conquista};
+
+  % Bottom-right Decorative Arcs
+  \draw[ifbaYellow, line width=2.2pt, line cap=round] (13.05, 0.90) .. controls (13.80, 1.25) and (14.40, 1.25) .. (15.15, 0.90);
+  \draw[ifbaGreen, line width=2.2pt, line cap=round] (13.30, 0.76) .. controls (13.90, 1.05) and (14.30, 1.05) .. (14.90, 0.76);
+\end{tikzpicture}
+\end{frame}
+
+% ==============================================================================
+% SLIDE 2: CONTEÚDO DA APRESENTAÇÃO
+% ==============================================================================
+\begin{frame}[plain]
+\begin{tikzpicture}[remember picture, overlay, shift={(current page.south west)}]
+  \slideHeader{ROTEIRO DA APRESENTAÇÃO}{Conteúdo da Apresentação}
+
+  % Row 1 (Green Cards)
+  \fill[cardGreenBg, rounded corners=12pt] (0.85, 4.10) rectangle (5.25, 6.45);
+  \fill[ifbaGreen, rounded corners=7pt] (1.18, 4.92) rectangle (1.90, 5.64);
+  \node[font=\large\bfseries, text=white] at (1.54, 5.28) {1};
+  \node[anchor=north west, font=\small\bfseries, text=textDark] at (2.10, 5.88) {Problema};
+  \node[anchor=north west, text width=2.85cm, align=left, font=\footnotesize, text=textMuted] at (2.10, 5.36)
+    {Limitações de scripts imperativos e BTs fixas};
+
+  \fill[cardGreenBg, rounded corners=12pt] (5.80, 4.10) rectangle (10.20, 6.45);
+  \fill[ifbaGreen, rounded corners=7pt] (6.13, 4.92) rectangle (6.85, 5.64);
+  \node[font=\large\bfseries, text=white] at (6.49, 5.28) {2};
+  \node[anchor=north west, font=\small\bfseries, text=textDark] at (7.05, 5.88) {Disciplina e [S3]};
+  \node[anchor=north west, text width=2.85cm, align=left, font=\footnotesize, text=textMuted] at (7.05, 5.36)
+    {Conteúdos (R1) e extensão ao seminário (R2)};
+
+  \fill[cardGreenBg, rounded corners=12pt] (10.75, 4.10) rectangle (15.15, 6.45);
+  \fill[ifbaGreen, rounded corners=7pt] (11.08, 4.92) rectangle (11.80, 5.64);
+  \node[font=\large\bfseries, text=white] at (11.44, 5.28) {3};
+  \node[anchor=north west, font=\small\bfseries, text=textDark] at (12.00, 5.88) {Arquitetura};
+  \node[anchor=north west, text width=2.85cm, align=left, font=\footnotesize, text=textMuted] at (12.00, 5.36)
+    {Pipeline LLM, Pydantic, py\_trees e ROS 2};
+
+  % Row 2 (Yellow Cards)
+  \fill[cardYellowBg, rounded corners=12pt] (0.85, 1.35) rectangle (5.25, 3.70);
+  \fill[ifbaYellow, rounded corners=7pt] (1.18, 2.17) rectangle (1.90, 2.89);
+  \node[font=\large\bfseries, text=textDark] at (1.54, 2.53) {4};
+  \node[anchor=north west, font=\small\bfseries, text=textDark] at (2.10, 3.13) {Implementação};
+  \node[anchor=north west, text width=2.85cm, align=left, font=\footnotesize, text=textMuted] at (2.10, 2.61)
+    {Planejador dual, visão e simulador 2D};
+
+  \fill[cardYellowBg, rounded corners=12pt] (5.80, 1.35) rectangle (10.20, 3.70);
+  \fill[ifbaYellow, rounded corners=7pt] (6.13, 2.17) rectangle (6.85, 2.89);
+  \node[font=\large\bfseries, text=textDark] at (6.49, 2.53) {5};
+  \node[anchor=north west, font=\small\bfseries, text=textDark] at (7.05, 3.13) {Demo e Métricas};
+  \node[anchor=north west, text width=2.85cm, align=left, font=\footnotesize, text=textMuted] at (7.05, 2.61)
+    {Vídeo S3/S4, métricas (R4) e linha de base};
+
+  \fill[cardYellowBg, rounded corners=12pt] (10.75, 1.35) rectangle (15.15, 3.70);
+  \fill[ifbaYellow, rounded corners=7pt] (11.08, 2.17) rectangle (11.80, 2.89);
+  \node[font=\large\bfseries, text=textDark] at (11.44, 2.53) {6};
+  \node[anchor=north west, font=\small\bfseries, text=textDark] at (12.00, 3.13) {Conclusão};
+  \node[anchor=north west, text width=2.85cm, align=left, font=\footnotesize, text=textMuted] at (12.02, 2.61)
+    {Contribuições (R5), limites e futuro};
+\end{tikzpicture}
+\end{frame}
+
+% ==============================================================================
+% SLIDE 3: 1. PROBLEMA E MOTIVAÇÃO
+% ==============================================================================
+\begin{frame}[plain]
+\begin{tikzpicture}[remember picture, overlay, shift={(current page.south west)}]
+  \slideHeader{1. PROBLEMA DE PESQUISA}{Desafios no Controle de Robôs por Linguagem}
+
+  % Card 1
+  \fill[cardGreenBg, rounded corners=12pt] (0.85, 2.75) rectangle (5.25, 6.20);
+  \draw[ifbaGreen, line width=1.6pt, rounded corners=2pt] (1.25, 5.45) rectangle (1.85, 5.85);
+  \node[font=\scriptsize\bfseries, text=ifbaGreen] at (1.55, 5.65) {</>};
+  \node[anchor=north west, font=\normalsize\bfseries, text=textDark] at (1.25, 5.05) {Código Imperativo};
+  \node[anchor=north west, text width=3.55cm, align=left, font=\footnotesize, text=textMuted] at (1.25, 4.48)
+    {LLMs que geram scripts abertos sofrem com erros sintáticos e chamadas inválidas.};
+
+  % Card 2
+  \fill[cardGreenBg, rounded corners=12pt] (5.80, 2.55) rectangle (10.20, 6.40);
+  \draw[ifbaGreen, line width=1.6pt] (6.20, 5.65) -- (6.55, 5.85) -- (6.80, 5.55);
+  \fill[ifbaGreen] (6.20, 5.65) circle (2.2pt) (6.55, 5.85) circle (2.2pt) (6.80, 5.55) circle (2.2pt);
+  \node[anchor=north west, font=\normalsize\bfseries, text=textDark] at (6.20, 5.20) {Planos Lineares};
+  \node[anchor=north west, text width=3.55cm, align=left, font=\footnotesize, text=textMuted] at (6.20, 4.63)
+    {Sequências fixas falham quando o alvo muda de posição durante a missão.};
+
+  % Card 3
+  \fill[cardGreenBg, rounded corners=12pt] (10.75, 2.75) rectangle (15.15, 6.20);
+  \draw[ifbaGreen, line width=1.6pt, rounded corners=2pt] (11.20, 5.45) rectangle (11.70, 5.85);
+  \fill[ifbaGreen] (11.33, 5.56) rectangle (11.57, 5.74);
+  \node[anchor=north west, font=\normalsize\bfseries, text=textDark] at (11.15, 5.05) {Hardware Restrito};
+  \node[anchor=north west, text width=3.55cm, align=left, font=\footnotesize, text=textMuted] at (11.15, 4.48)
+    {Em GPU de 6 GB, o modelo de linguagem disputa VRAM com a percepção visual.};
+
+  % Bottom Yellow Callout Bar
+  \fill[cardYellowBg, rounded corners=12pt] (0.85, 0.75) rectangle (15.15, 2.00);
+  \node[anchor=west, text width=10.6cm, align=left, font=\footnotesize\bfseries, text=ifbaBrown] at (1.25, 1.38)
+    {Gargalo Operacional: Como traduzir linguagem natural em planos auditáveis, reativos e executáveis localmente?};
+  \node[anchor=east, text width=3.0cm, align=right, font=\scriptsize\bfseries, text=ifbaBrown] at (14.75, 1.38)
+    {Chekam et al. (2025) [S3]};
+\end{tikzpicture}
+\end{frame}
+
+% ==============================================================================
+% SLIDE 4: 2. FUNDAMENTAÇÃO, DISCIPLINA (R1) E SEMINÁRIO (R2)
+% ==============================================================================
+\begin{frame}[plain]
+\begin{tikzpicture}[remember picture, overlay, shift={(current page.south west)}]
+  \slideHeader{2. DISCIPLINA (R1) E SEMINÁRIO (R2)}{Estado da Arte vs. Extensão Proposta}
+
+  % Left Light Green Card
+  \fill[cardGreenBg, rounded corners=14pt] (0.85, 1.15) rectangle (7.75, 6.75);
+  \node[anchor=north west, font=\normalsize\bfseries, text=textDark] at (1.30, 6.32)
+    {Base na Disciplina e Literatura};
+
+  \node[anchor=north west, text width=6.05cm, align=left, font=\scriptsize, text=textDark] at (1.30, 5.72)
+    {\textbf{Conteúdos (R1):} Árvores de Comportamento, Percepção (YOLO11n), Planejamento e mapeamento ROS~2.};
+
+  \node[anchor=north west, text width=6.05cm, align=left, font=\scriptsize, text=textDark] at (1.30, 4.72)
+    {\textbf{Artigo [S3] (R2):} Chekam et al. (2025) geram BTs estruturadas via LLM para interação humano-robô.};
+
+  \node[anchor=north west, text width=6.05cm, align=left, font=\scriptsize, text=textDark] at (1.30, 3.72)
+    {\textbf{Abordagens Prévias:} SayCan e Code as Policies usam planos abertos; LLM-BRAIn e BTGenBot exigem \textit{fine-tuning}.};
+
+  \node[anchor=north west, text width=6.05cm, align=left, font=\scriptsize, text=alertRed] at (1.30, 2.55)
+    {\textbf{Questões Q1 e Q2:} Qual a menor escala local sem \textit{fine-tuning} em 6~GB e como fechar a malha sob perturbação?};
+
+  % Right Solid Green Card
+  \fill[ifbaGreen, rounded corners=14pt] (8.25, 0.95) rectangle (15.15, 6.95);
+  \node[anchor=north west, font=\scriptsize\bfseries, text=white] at (8.75, 6.48)
+    {EXTENSÃO AO SEMINÁRIO [S3]};
+  \node[anchor=north west, text width=5.9cm, align=left, font=\large\bfseries, text=white] at (8.75, 6.05)
+    {Três Frentes de Contribuição};
+  \node[anchor=north west, text width=5.9cm, align=left, font=\scriptsize, text=white] at (8.75, 4.95)
+    {1) \textit{Few-shot} + JSON Schema em \texttt{qwen3:1.7b} sem ajuste fino.\\[5pt]
+     2) Reatividade em malha fechada sob deslocamento do alvo no passo 35.\\[5pt]
+     3) Comparação quantitativa: local (6~GB) vs. nuvem (API).};
+
+  % Inner Dark Green Pill
+  \fill[ifbaDarkGreen, rounded corners=10pt] (8.75, 1.32) rectangle (14.65, 2.35);
+  \node[anchor=west, text width=5.4cm, align=left, font=\scriptsize\bfseries, text=ifbaYellow] at (9.00, 1.83)
+    {Contribuição (R5): Esquema Pydantic, compilador \texttt{py\_trees} e benchmark aberto.};
+\end{tikzpicture}
+\end{frame}
+
+% ==============================================================================
+% SLIDE 5: 3. DEMONSTRAÇÃO VISUAL DA REATIVIDADE (COM FIGURA REAL DO ARTIGO)
+% ==============================================================================
+\begin{frame}[plain]
+\begin{tikzpicture}[remember picture, overlay, shift={(current page.south west)}]
+  \slideHeader{3. IMPLEMENTAÇÃO E REATIVIDADE}{Simulação 2D e Recuperação em Malha Fechada}
+
+  % Left Bullet List
+  \node[anchor=north west, text width=6.6cm, align=left, font=\footnotesize, text=textDark] at (0.85, 6.20)
+    {\textbf{Arena Contínua 10$\times$10 m:} Cinemática planar (0,25~m/tick) e desvio de obstáculos com memória de contorno.};
+
+  \node[anchor=north west, text width=6.6cm, align=left, font=\footnotesize, text=textDark] at (0.85, 4.95)
+    {\textbf{Sensor FOV ($r = 4,2$ m):} Atualiza o \textit{blackboard} semântico (\texttt{known\_objects}) a cada ciclo.};
+
+  \node[anchor=north west, text width=6.6cm, align=left, font=\footnotesize, text=textDark] at (0.85, 3.80)
+    {\textbf{Perturbação em S3 (passo 35):} A garrafa salta de $(6,5;\,7,0)$ para $(2,5;\,8,0)$ e o registro antigo é removido.};
+
+  \node[anchor=north west, text width=6.6cm, align=left, font=\footnotesize, text=textDark] at (0.85, 2.55)
+    {\textbf{Zero Replanejamento LLM:} \texttt{IsObjectDetected} falha e a BT retorna à busca, concluindo no passo 64.};
+
+  % Right Image Frame
+  \fill[cardGreenBg, rounded corners=14pt] (7.80, 1.15) rectangle (15.15, 6.95);
+  \node[anchor=center] at (11.475, 4.35)
+    {\includegraphics[width=6.85cm, height=4.75cm, keepaspectratio]{../paper/figures/sim_s3_pt.png}};
+  \node[anchor=south, font=\scriptsize\bfseries, text=textDark] at (11.475, 1.38)
+    {Execução reativa no cenário S3 (\texttt{S3\_dynamic\_perturbation})};
+\end{tikzpicture}
+\end{frame}
+
+% ==============================================================================
+% SLIDE 6: 4. OBJETIVO GERAL
+% ==============================================================================
+\begin{frame}[plain]
+\begin{tikzpicture}[remember picture, overlay, shift={(current page.south west)}]
+  \begin{scope}[shift={(14.55, 7.75)}, scale=0.88]
+    \ppgespLogo{0}{0}
+  \end{scope}
+
+  % Subtle outer rounded card
+  \fill[cardGreenBg!45, rounded corners=18pt] (0.85, 1.55) rectangle (14.40, 7.20);
+  \fill[bgWhite, rounded corners=16pt] (0.95, 1.65) rectangle (14.30, 7.10);
+
+  \node[anchor=north west, font=\scriptsize\bfseries, text=ifbaGreen] at (1.55, 6.50)
+    {4. OBJETIVO GERAL};
+  \node[anchor=north west, text width=12.1cm, align=left, font=\fontsize{17}{21}\selectfont\bfseries, text=textDark] at (1.55, 6.00)
+    {Projetar e avaliar um pipeline interpretável de controle para robôs móveis};
+  \node[anchor=north west, text width=12.0cm, align=left, font=\small, text=textMuted] at (1.55, 4.45)
+    {Converte instruções em linguagem natural em Árvores de Comportamento em JSON validadas por Pydantic, compiladas em \texttt{py\_trees} e realimentadas por percepção visual.};
+
+  % 3 Pill Badges
+  \fill[cardGreenBg, rounded corners=11pt] (1.55, 2.05) rectangle (5.25, 2.75);
+  \node[font=\footnotesize\bfseries, text=ifbaGreen] at (3.40, 2.40) {Planejamento Dual};
+
+  \fill[cardGreenBg, rounded corners=11pt] (5.55, 2.05) rectangle (9.55, 2.75);
+  \node[font=\footnotesize\bfseries, text=ifbaGreen] at (7.55, 2.40) {Validação Pydantic};
+
+  \fill[cardYellowBg, rounded corners=11pt] (9.85, 2.05) rectangle (13.85, 2.75);
+  \node[font=\footnotesize\bfseries, text=ifbaBrown] at (11.85, 2.40) {Malha Fechada Reativa};
+\end{tikzpicture}
+\end{frame}
+
+% ==============================================================================
+% SLIDE 7: 5. GRAMÁTICA E REQUISITOS TÉCNICOS
+% ==============================================================================
+\begin{frame}[plain]
+\begin{tikzpicture}[remember picture, overlay, shift={(current page.south west)}]
+  \slideHeader{5. GRAMÁTICA E REQUISITOS}{Esquema de Primitivas e Mapeamento ROS 2}
+
+  \node[anchor=north west, text width=14.2cm, align=left, font=\small, text=textDark] at (0.85, 6.30)
+    {\textbf{a) Esquema Recursivo (\texttt{src/schema.py}):} Restringe nós a \texttt{Sequence}, \texttt{Selector}, \texttt{Condition} e \texttt{Action} via Pydantic.};
+  \draw[lineGray, line width=0.8pt] (0.85, 5.42) -- (15.15, 5.42);
+
+  \node[anchor=north west, text width=14.2cm, align=left, font=\small, text=textDark] at (0.85, 5.20)
+    {\textbf{b) 4 Condições Perceptuais:} \texttt{IsObjectDetected}, \texttt{IsNearObject} ($\le 0,65$~m), \texttt{IsHoldingObject} e \texttt{IsAtBase} ($\le 0,60$~m).};
+  \draw[lineGray, line width=0.8pt] (0.85, 4.32) -- (15.15, 4.32);
+
+  \node[anchor=north west, text width=14.2cm, align=left, font=\small, text=textDark] at (0.85, 4.10)
+    {\textbf{c) 5 Ações Motoras:} \texttt{ExploreEnvironment}, \texttt{MoveToObject}, \texttt{PickObject} ($\le 0,80$~m), \texttt{ReturnToBase} e \texttt{DropObject}.};
+  \draw[lineGray, line width=0.8pt] (0.85, 3.22) -- (15.15, 3.22);
+
+  \node[anchor=north west, text width=14.2cm, align=left, font=\small, text=textDark] at (0.85, 3.00)
+    {\textbf{d) Execução sem Memória (\texttt{memory=False}):} Reavalia condições desde a raiz a cada \textit{tick}, recuperando falhas na hora.};
+  \draw[lineGray, line width=0.8pt] (0.85, 2.12) -- (15.15, 2.12);
+
+  \node[anchor=north west, text width=14.2cm, align=left, font=\small, text=textDark] at (0.85, 1.90)
+    {\textbf{e) Mapeamento ROS 2 (Proposto):} \texttt{/llm\_bt\_planner\_node}, \texttt{/bt\_executor\_node} (\texttt{py\_trees\_ros}), \texttt{/yolo\_perception\_node} e Nav2.};
+\end{tikzpicture}
+\end{frame}
+
+% ==============================================================================
+% SLIDE 8: 6. ARQUITETURA PROPOSTA (4 ETAPAS + BARRA INFERIOR)
+% ==============================================================================
+\begin{frame}[plain]
+\begin{tikzpicture}[remember picture, overlay, shift={(current page.south west)}]
+  \slideHeader{6. ARQUITETURA PROPOSTA (R1)}{Pipeline de Planejamento e Controle Reativo}
+
+  % Stage 1
+  \fill[cardGreenBg, rounded corners=12pt] (0.85, 3.15) rectangle (4.05, 5.85);
+  \node[anchor=north west, font=\scriptsize\bfseries, text=ifbaGreen] at (1.15, 5.48) {ETAPA 01};
+  \node[anchor=north west, font=\normalsize\bfseries, text=textDark] at (1.15, 5.05) {Planejador LLM};
+  \node[anchor=north west, text width=2.6cm, align=left, font=\footnotesize, text=textMuted] at (1.15, 4.48)
+    {Ollama (\texttt{qwen3:1.7b}) ou Gemini (\texttt{flash-lite})};
+
+  % Arrow 1->2
+  \draw[ifbaGreen, line width=1.6pt, -{Stealth[length=2.2mm]}] (4.15, 4.50) .. controls (4.35, 4.62) and (4.45, 4.62) .. (4.65, 4.50);
+
+  % Stage 2
+  \fill[cardGreenBg, rounded corners=12pt] (4.75, 3.30) rectangle (7.95, 5.70);
+  \node[anchor=north west, font=\scriptsize\bfseries, text=ifbaGreen] at (5.05, 5.38) {ETAPA 02};
+  \node[anchor=north west, font=\normalsize\bfseries, text=textDark] at (5.05, 4.95) {Validação JSON};
+  \node[anchor=north west, text width=2.6cm, align=left, font=\footnotesize, text=textMuted] at (5.05, 4.38)
+    {Esquema recursivo Pydantic \texttt{BehaviorTreePlan}};
+
+  % Arrow 2->3
+  \draw[ifbaGreen, line width=1.6pt, -{Stealth[length=2.2mm]}] (8.05, 4.50) .. controls (8.25, 4.62) and (8.35, 4.62) .. (8.55, 4.50);
+
+  % Stage 3
+  \fill[cardGreenBg, rounded corners=12pt] (8.65, 3.30) rectangle (11.85, 5.70);
+  \node[anchor=north west, font=\scriptsize\bfseries, text=ifbaGreen] at (8.95, 5.38) {ETAPA 03};
+  \node[anchor=north west, font=\normalsize\bfseries, text=textDark] at (8.95, 4.95) {Executor BT};
+  \node[anchor=north west, text width=2.6cm, align=left, font=\footnotesize, text=textMuted] at (8.95, 4.38)
+    {Compilador \texttt{py\_trees} e \textit{Blackboard} semântico};
+
+  % Arrow 3->4
+  \draw[ifbaGreen, line width=1.6pt, -{Stealth[length=2.2mm]}] (11.95, 4.50) .. controls (12.15, 4.62) and (12.25, 4.62) .. (12.45, 4.50);
+
+  % Stage 4
+  \fill[cardGreenBg, rounded corners=12pt] (12.55, 3.15) rectangle (15.15, 5.85);
+  \node[anchor=north west, font=\scriptsize\bfseries, text=ifbaGreen] at (12.80, 5.48) {ETAPA 04};
+  \node[anchor=north west, font=\normalsize\bfseries, text=textDark] at (12.80, 5.05) {Simulador};
+  \node[anchor=north west, text width=2.15cm, align=left, font=\footnotesize, text=textMuted] at (12.80, 4.48)
+    {Cinemática 2D, FOV ($4,2$~m) e \texttt{yolo11n}};
+
+  % Bottom Yellow Canonical Bar
+  \fill[cardYellowBg, rounded corners=12pt] (0.85, 1.50) rectangle (15.15, 2.55);
+  \node[anchor=west, font=\footnotesize\bfseries, text=ifbaBrown] at (1.25, 2.025)
+    {Padrão Estrutural da BT:};
+  \node[anchor=east, font=\small\ttfamily\bfseries, text=textDark] at (14.75, 2.025)
+    {Seq( Sel(C1, A1), Sel(C2, A2), ..., Sel(Cm, Am) )};
+\end{tikzpicture}
+\end{frame}
+
+% ==============================================================================
+% SLIDE 9: 7. IMPLEMENTAÇÃO E DECISÕES DE PROJETO
+% ==============================================================================
+\begin{frame}[plain]
+\begin{tikzpicture}[remember picture, overlay, shift={(current page.south west)}]
+  \slideHeader{7. IMPLEMENTAÇÃO E DECISÕES DE PROJETO}{Planejador Dual, Escala Local e Percepção}
+
+  % Card TL
+  \fill[cardGreenBg, rounded corners=12pt] (0.85, 4.35) rectangle (7.75, 6.25);
+  \draw[ifbaGreen, line width=1.6pt] (1.25, 5.55) -- (1.42, 5.72) -- (1.58, 5.60) -- (1.75, 5.82);
+  \node[anchor=north west, font=\normalsize\bfseries, text=textDark] at (2.05, 5.88) {Ollama Local (\texttt{qwen3:1.7b})};
+  \node[anchor=north west, text width=5.4cm, align=left, font=\footnotesize, text=textMuted] at (2.05, 5.32)
+    {Menor escala a concluir 4/4 missões (1,4~GB VRAM) com \texttt{think=False}, $T=0,1$ e JSON Schema.};
+
+  % Card TR
+  \fill[cardGreenBg, rounded corners=12pt] (8.25, 4.35) rectangle (15.15, 6.25);
+  \draw[ifbaGreen, line width=1.6pt, rounded corners=3pt] (8.65, 5.50) rectangle (9.15, 5.82);
+  \node[anchor=north west, font=\normalsize\bfseries, text=textDark] at (9.45, 5.88) {Gemini Nuvem (\texttt{flash-lite})};
+  \node[anchor=north west, text width=5.4cm, align=left, font=\footnotesize, text=textMuted] at (9.45, 5.32)
+    {API truncou \texttt{\$ref} recursivo; solução via \texttt{application/json} + validação Pydantic no cliente.};
+
+  % Card BL
+  \fill[cardGreenBg, rounded corners=12pt] (0.85, 2.15) rectangle (7.75, 4.05);
+  \draw[ifbaGreen, line width=1.6pt] (1.50, 3.45) circle (7pt);
+  \fill[ifbaGreen] (1.50, 3.45) circle (2.5pt);
+  \node[anchor=north west, font=\normalsize\bfseries, text=textDark] at (2.05, 3.68) {Percepção (\texttt{yolo11n.pt})};
+  \node[anchor=north west, text width=5.4cm, align=left, font=\footnotesize, text=textMuted] at (2.05, 3.12)
+    {Coexiste com o LLM na RTX~2060 (6~GB), processando quadros $640\times640$ em $11,45 \pm 1,85$~ms.};
+
+  % Card BR
+  \fill[cardGreenBg, rounded corners=12pt] (8.25, 2.15) rectangle (15.15, 4.05);
+  \draw[ifbaGreen, line width=1.6pt] (8.65, 3.30) -- (9.15, 3.30) (8.65, 3.55) -- (9.15, 3.55);
+  \node[anchor=north west, font=\normalsize\bfseries, text=textDark] at (9.45, 3.68) {Linha de Base (\texttt{static\_bt})};
+  \node[anchor=north west, text width=5.4cm, align=left, font=\footnotesize, text=textMuted] at (9.45, 3.12)
+    {BT fixa para coletar \texttt{bottle} sem retorno à base; mede o ganho de adaptar a árvore à instrução.};
+
+  % Bottom Yellow Metrics Bar
+  \fill[cardYellowBg, rounded corners=12pt] (0.85, 0.75) rectangle (15.15, 1.65);
+  \node[anchor=west, font=\scriptsize\bfseries, text=textDark] at (1.20, 1.20)
+    {Métricas (R4):};
+  \node[anchor=east, font=\scriptsize\bfseries, text=ifbaGreen] at (14.80, 1.20)
+    {BT Válida $\bullet$ Sucesso (IC 95\%) $\bullet$ Passos $\bullet$ Colisões $\bullet$ Latência (s)};
+\end{tikzpicture}
+\end{frame}
+
+% ==============================================================================
+% SLIDE 10: 8. DESENHO EXPERIMENTAL E DEMONSTRAÇÃO
+% ==============================================================================
+\begin{frame}[plain]
+\begin{tikzpicture}[remember picture, overlay, shift={(current page.south west)}]
+  \slideHeader{8. DESENHO EXPERIMENTAL}{Validação em Quatro Cenários e Demonstração}
+
+  % Card 1
+  \fill[bgWhite, rounded corners=14pt] (0.85, 2.35) rectangle (5.25, 6.10);
+  \draw[cardGreenBg, line width=1.5pt, rounded corners=14pt] (0.85, 2.35) rectangle (5.25, 6.10);
+  \node[anchor=north west, font=\fontsize{36}{38}\selectfont\bfseries, text=ifbaGreen] at (1.30, 5.75) {4};
+  \node[anchor=north west, font=\normalsize\bfseries, text=textDark] at (1.30, 4.55) {Cenários de Teste};
+  \node[anchor=north west, text width=3.55cm, align=left, font=\footnotesize, text=textMuted] at (1.30, 4.02)
+    {S1 (busca), S2 (retorno), S3 (alvo deslocado no passo 35) e S4 (distrator + retorno).};
+
+  % Card 2
+  \fill[bgWhite, rounded corners=14pt] (5.80, 2.35) rectangle (10.20, 6.10);
+  \draw[cardGreenBg, line width=1.5pt, rounded corners=14pt] (5.80, 2.35) rectangle (10.20, 6.10);
+  \node[anchor=north west, font=\fontsize{36}{38}\selectfont\bfseries, text=ifbaGreen] at (6.25, 5.75) {3};
+  \node[anchor=north west, font=\normalsize\bfseries, text=textDark] at (6.25, 4.55) {Abordagens};
+  \node[anchor=north west, text width=3.55cm, align=left, font=\footnotesize, text=textMuted] at (6.25, 4.02)
+    {Linha de base \texttt{static\_bt}, local (\texttt{qwen3:1.7b}) e nuvem (\texttt{gemini-3.5-flash-lite}).};
+
+  % Card 3
+  \fill[bgWhite, rounded corners=14pt] (10.75, 2.35) rectangle (15.15, 6.10);
+  \draw[cardGreenBg, line width=1.5pt, rounded corners=14pt] (10.75, 2.35) rectangle (15.15, 6.10);
+  \node[anchor=north west, font=\fontsize{36}{38}\selectfont\bfseries, text=textDark] at (11.20, 5.75) {60};
+  \node[anchor=north west, font=\normalsize\bfseries, text=textDark] at (11.20, 4.55) {Simulações Totais};
+  \node[anchor=north west, text width=3.55cm, align=left, font=\footnotesize, text=textMuted] at (11.20, 4.02)
+    {5 repetições por cenário ($N=20$ por abordagem), com limite de 180 passos.};
+
+  % Bottom Light Green Bar
+  \fill[cardGreenBg, rounded corners=12pt] (0.85, 0.85) rectangle (15.15, 1.85);
+  \node[anchor=west, text width=13.5cm, align=left, font=\footnotesize, text=textDark] at (1.25, 1.35)
+    {\textbf{Demonstração em Vídeo (\texttt{ESP004\_Gubert\_Demo.mp4}):} Execução ao vivo com \texttt{qwen3:1.7b} nos cenários S3 e S4.};
+\end{tikzpicture}
+\end{frame}
+
+% ==============================================================================
+% SLIDE 11: 9. RESULTADOS PRINCIPAIS (3 CARDS)
+% ==============================================================================
+\begin{frame}[plain]
+\begin{tikzpicture}[remember picture, overlay, shift={(current page.south west)}]
+  \slideHeader{9. RESULTADOS E DISCUSSÃO (R4)}{Desempenho, Latência e GPU Compartilhada}
+
+  % Left Card (Green tint)
+  \fill[cardGreenBg, rounded corners=14pt] (0.85, 2.15) rectangle (5.25, 5.85);
+  \node[anchor=north west, font=\scriptsize\bfseries, text=ifbaGreen] at (1.25, 5.38) {TAXA DE SUCESSO ($N=20$)};
+  \node[anchor=north west, font=\large\bfseries, text=textDark] at (1.25, 4.92) {100\% Local (1,7B)};
+  \node[anchor=north west, text width=3.6cm, align=left, font=\footnotesize, text=textMuted] at (1.25, 4.30)
+    {20/20 BTs válidas e 0 colisões. Nuvem atingiu 95\% (1 erro \texttt{503}) e estática 50\%.};
+
+  % Middle Card (Yellow tint)
+  \fill[cardYellowBg, rounded corners=14pt] (5.80, 2.15) rectangle (10.20, 5.85);
+  \node[anchor=north west, font=\scriptsize\bfseries, text=ifbaBrown] at (6.20, 5.38) {LATÊNCIA DE SÍNTESE};
+  \node[anchor=north west, font=\large\bfseries, text=textDark] at (6.20, 4.92) {5,29 s em Regime};
+  \node[anchor=north west, text width=3.6cm, align=left, font=\footnotesize, text=textMuted] at (6.20, 4.30)
+    {Mediana local de 5,82~s (5,29~$\pm$~0,31~s após aquecimento). Nuvem: 7,80~s (até 48,2~s).};
+
+  % Right Card (Green tint)
+  \fill[cardGreenBg, rounded corners=14pt] (10.75, 2.35) rectangle (15.15, 5.65);
+  \node[anchor=north west, font=\scriptsize\bfseries, text=ifbaGreen] at (11.15, 5.20) {VISÃO + LLM NA GPU};
+  \node[anchor=north west, font=\large\bfseries, text=textDark] at (11.15, 4.74) {11,45 ms / quadro};
+  \node[anchor=north west, text width=3.6cm, align=left, font=\footnotesize, text=textMuted] at (11.15, 4.12)
+    {YOLO11n roda junto ao \texttt{qwen3:1.7b} em 6~GB de VRAM (4,2~GB em uso), sem travar a malha.};
+\end{tikzpicture}
+\end{frame}
+
+% ==============================================================================
+% SLIDE 12: 10. TABELA COMPARATIVA E CONCLUSÃO
+% ==============================================================================
+\begin{frame}[plain]
+\begin{tikzpicture}[remember picture, overlay, shift={(current page.south west)}]
+  \slideHeader{10. TABELA COMPARATIVA E CONCLUSÃO}{Métricas Agregadas, Limitações e Futuro}
+
+  % Table Card with Green Header (matching Slide 12 of template)
+  \fill[bgWhite, rounded corners=4pt] (0.85, 2.85) rectangle (15.15, 6.45);
+  \draw[lineGray, line width=0.8pt] (0.85, 2.85) rectangle (15.15, 6.45);
+
+  % Green Header Bar
+  \fill[ifbaGreen] (0.85, 5.65) rectangle (15.15, 6.45);
+  \node[anchor=west, font=\scriptsize\bfseries, text=white] at (1.05, 6.05) {Abordagem};
+  \node[anchor=center, font=\scriptsize\bfseries, text=white] at (6.45, 6.05) {BT Válida};
+  \node[anchor=center, font=\scriptsize\bfseries, text=white] at (8.75, 6.05) {Sucesso [IC 95\%]};
+  \node[anchor=center, font=\scriptsize\bfseries, text=white] at (11.55, 6.05) {Passos (Média$\pm$DP)};
+  \node[anchor=center, font=\scriptsize\bfseries, text=white] at (14.05, 6.05) {Latência Med.};
+
+  % Row 1
+  \node[anchor=west, font=\scriptsize\bfseries, text=textDark] at (1.05, 5.20) {\texttt{static\_bt} (Linha de Base)};
+  \node[anchor=center, font=\scriptsize, text=textMuted] at (6.45, 5.20) {20/20};
+  \node[anchor=center, font=\scriptsize, text=textMuted] at (8.75, 5.20) {50,0\% [29,9; 70,1]};
+  \node[anchor=center, font=\scriptsize, text=textMuted] at (11.55, 5.20) {51,5 $\pm$ 13,2};
+  \node[anchor=center, font=\scriptsize, text=textMuted] at (14.05, 5.20) {---};
+  \draw[lineGray, line width=0.6pt] (1.05, 4.75) -- (14.95, 4.75);
+
+  % Row 2
+  \node[anchor=west, font=\scriptsize\bfseries, text=textDark] at (1.05, 4.30) {\texttt{qwen3:1.7b} (Ollama Local)};
+  \node[anchor=center, font=\scriptsize\bfseries, text=ifbaGreen] at (6.45, 4.30) {20/20};
+  \node[anchor=center, font=\scriptsize\bfseries, text=ifbaGreen] at (8.75, 4.30) {100,0\% [83,9; 100]};
+  \node[anchor=center, font=\scriptsize, text=textDark] at (11.55, 4.30) {62,0 $\pm$ 17,6};
+  \node[anchor=center, font=\scriptsize\bfseries, text=ifbaGreen] at (14.05, 4.30) {5,82 s};
+  \draw[lineGray, line width=0.6pt] (1.05, 3.85) -- (14.95, 3.85);
+
+  % Row 3
+  \node[anchor=west, font=\scriptsize\bfseries, text=textDark] at (1.05, 3.38) {\texttt{gemini-3.5-flash-lite} (Nuvem)};
+  \node[anchor=center, font=\scriptsize, text=textMuted] at (6.45, 3.38) {19/19*};
+  \node[anchor=center, font=\scriptsize\bfseries, text=ifbaBrown] at (8.75, 3.38) {95,0\% [76,4; 99,1]};
+  \node[anchor=center, font=\scriptsize, text=textDark] at (11.55, 3.38) {62,2 $\pm$ 18,0};
+  \node[anchor=center, font=\scriptsize, text=textDark] at (14.05, 3.38) {7,80 s};
+
+  % Bottom Conclusion / Limitations & Future Work Cards
+  \fill[cardYellowBg, rounded corners=10pt] (0.85, 0.85) rectangle (7.75, 2.45);
+  \node[anchor=north west, font=\footnotesize\bfseries, text=ifbaBrown] at (1.15, 2.25) {Limitações};
+  \node[anchor=north west, text width=6.3cm, align=left, font=\scriptsize, text=textDark] at (1.15, 1.82)
+    {Cinemática 2D sem oclusão 3D; benchmark usou sensor geométrico ($r=4,2$~m); vocabulário fixo de 9 primitivas.};
+
+  \fill[cardGreenBg, rounded corners=10pt] (8.25, 0.85) rectangle (15.15, 2.45);
+  \node[anchor=north west, font=\footnotesize\bfseries, text=ifbaGreen] at (8.55, 2.25) {Trabalhos Futuros};
+  \node[anchor=north west, text width=6.3cm, align=left, font=\scriptsize, text=textDark] at (8.55, 1.82)
+    {Avaliar benchmark com detecção YOLO real e regra de 1,5~m; migrar para ROS~2 (\texttt{py\_trees\_ros}, Nav2 e câmera RGB-D).};
+\end{tikzpicture}
+\end{frame}
+
+% ==============================================================================
+% SLIDE 13: OBRIGADO PELA ATENÇÃO
+% ==============================================================================
+\begin{frame}[plain]
+\begin{tikzpicture}[remember picture, overlay, shift={(current page.south west)}]
+  % Centered PPGESP Logo + Title
+  \begin{scope}[shift={(4.75, 6.70)}, scale=1.05]
+    \ppgespLogo{0}{0}
+  \end{scope}
+  \node[anchor=north west, align=left, font=\footnotesize, text=textMuted] at (5.85, 7.77) {
+    PROGRAMA DE\\[-2pt]
+    PÓS-GRADUAÇÃO EM\\[-1pt]
+    \textbf{\color{textDark}\normalsize ENGENHARIA DE SISTEMAS}\\[-1pt]
+    \textbf{\color{textDark}\normalsize E PRODUTOS}
+  };
+
+  % Big Thank You
+  \node[anchor=center, font=\fontsize{30}{34}\selectfont\bfseries, text=textDark] at (8.0, 5.50)
+    {Obrigado pela Atenção!};
+  \node[anchor=center, font=\normalsize\bfseries, text=ifbaGreen] at (8.0, 4.70)
+    {Sidnelson Gubert $\bullet$ PPGESP / IFBA $\bullet$ ESP004};
+
+  % References Rounded Box
+  \fill[cardGreenBg, rounded corners=16pt] (0.95, 1.95) rectangle (15.05, 4.10);
+  \node[anchor=north, font=\scriptsize\bfseries, text=ifbaGreen] at (8.0, 3.82)
+    {PRINCIPAIS REFERÊNCIAS BIBLIOGRÁFICAS};
+  \node[anchor=north, text width=13.2cm, align=center, font=\footnotesize, text=textMuted] at (8.0, 3.35)
+    {Ahn et al. (2022) $\bullet$ Cao \& Lee (2023) $\bullet$ Chekam et al. (2025) [S3] $\bullet$ Colledanchise \& Ögren (2018) $\bullet$ Iovino et al. (2022) $\bullet$ Izzo et al. (2024) $\bullet$ Jocher \& Qiu (2024) $\bullet$ Liang et al. (2023) $\bullet$ Lykov \& Tsetserukou (2023) $\bullet$ Macenski et al. (2022) $\bullet$ Yang et al. (2025)};
+
+  % Footer Links
+  \node[anchor=center, font=\footnotesize\bfseries, text=textMuted] at (8.0, 1.25)
+    {github.com/sidgubert/esp004\_bt\_llm\_vision $\bullet$ sidgubert@gmail.com $\bullet$ ppgesp.ifba.edu.br};
+\end{tikzpicture}
+\end{frame}
+
+\end{document}

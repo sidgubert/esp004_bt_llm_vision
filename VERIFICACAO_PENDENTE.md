@@ -1,6 +1,6 @@
 # Checklist de Verificação Pendente — Artigo IEEE (Fase B)
 
-Status em 18/12/2026. Os itens 1 a 7 foram aplicados em [artigo_pt.tex](paper/artigo_pt.tex) e [artigo_en.tex](paper/artigo_en.tex), e não resta nenhum `% TODO` nos dois arquivos. Os dois artigos têm 6 páginas. Falta o push para o GitHub (item 4) e as decisões listadas no fim do item 7.
+Status em 18/12/2026. Os itens 1 a 7 foram aplicados em [artigo_pt.tex](paper/artigo_pt.tex) e [artigo_en.tex](paper/artigo_en.tex), e não resta nenhum `% TODO` nos dois arquivos. Os dois artigos têm 6 páginas. O push para o GitHub foi feito em 18/12/2026 (item 4). Faltam as decisões listadas no fim do item 7 e os pontos do guia da disciplina, listados em [PENDENCIAS.md](paper/PENDENCIAS.md).
 
 ---
 
@@ -26,9 +26,9 @@ Status em 18/12/2026. Os itens 1 a 7 foram aplicados em [artigo_pt.tex](paper/ar
 - A bibliografia foi reordenada pela ordem de citação (padrão IEEE) e os veículos foram abreviados no padrão IEEE.
 - **Bug corrigido:** o `% TODO (P1-03)` estava no meio da linha e comentava a frase do BTGenBot (Izzo et al.), que nunca aparecia no PDF; a referência [8] ficava sem citação. A frase foi restaurada e conferida no original (LoRA, até 7B, nove tarefas com navegação e manipulação). "Alta conformidade sintática" virou "resultados satisfatórios", que é o que o artigo afirma.
 
-## 4. Link de código/dados e lock de versões (`P0-14`) — ✅ no texto, ⏳ push pendente
+## 4. Link de código/dados e lock de versões (`P0-14`) — ✅ concluído
 - A URL do repositório está na contribuição 4. A Seção IV traz `requirements-lock.txt`, Ollama 0.40.16 (servidor e CLI conferidos), o digest `8f68893c685c` e a data de 18/12/2026. O modelo foi baixado às 12:46, antes do benchmark das 13:12, então é o mesmo digest.
-- ⏳ **Falta publicar:** o `main` local já foi avançado (*fast-forward*) até o último commit da branch `paper/revisao-backlog-p0-p2`, mas o `origin/main` continua em 505f360. O push não saiu da sessão do Claude Code porque ela não tem credencial do GitHub (remoto HTTPS sem *credential helper*, sem chave SSH). Até o push, a URL citada não mostra o artigo nem os CSVs novos. Para publicar, rode `git push origin main` no terminal integrado do VS Code, que usa o login do GitHub do editor.
+- ✅ **Publicado:** o autor fez o push do próprio terminal em 18/12/2026 (`git push -u origin --all`). O `git ls-remote` mostrou `main` e `paper/revisao-backlog-p0-p2` em 9f0a438 no GitHub. Num clone limpo, usando o `.venv` já instalado, rodaram com sucesso e sem colisões o teste rápido do README (modo `mock`) e os cenários S3 e S4 com o Ollama.
 
 ## 5. Logs de GPU e regime bimodal (`P0-10`) — ✅ opção 1 aplicada
 - Os dados atuais foram mantidos. A Seção V-C diz que o benchmark não registrou telemetria da GPU nem logs do Ollama e que as medições complementares (85 W, GPU aquecida) não reproduzem aquela condição. A Seção IV explica os 35 W do benchmark contra os 85 W das medições complementares (notebook na rede elétrica).
@@ -47,11 +47,11 @@ Status em 18/12/2026. Os itens 1 a 7 foram aplicados em [artigo_pt.tex](paper/ar
 - [x] Balanceamento da última página: no PT não é necessário (colunas terminam a 718,6 e 716,6 pt). No EN, `\IEEEtriggeratref{2}` dá o melhor equilíbrio possível (579 contra 446 pt) sem deixar o título "References" sozinho no pé da coluna. O resto do desnível é texto do corpo.
 - [x] `GEMINI_VSCODE_CONTEXT.md`: as setas `$\rightarrow$` tinham sido gravadas com CR (o `\r`) e depois viraram quebra de linha. Foram substituídas por `→`.
 - [x] Commits na branch `paper/revisao-backlog-p0-p2` e `main` avançado por *fast-forward*.
-- [ ] Push para `origin/main` no GitHub (repositório público): falta credencial na sessão do Claude Code; ver item 4.
+- [x] Push para o GitHub (repositório público): `main` e a branch de revisão em 9f0a438; ver item 4.
 
 ### Ainda em aberto (decisão dos autores)
-- [ ] E-mails dos coautores: hoje só aparece o do primeiro autor.
+- [ ] E-mails: o guia da disciplina (§5.1) pede e-mail institucional, e hoje só aparece o Gmail do primeiro autor.
 - [x] Resumo, contribuição 3 e fim dos Trabalhos Relacionados reformulados. Antes, diziam que o YOLO11n fechava a malha com o *blackboard*; pelo código, no modo híbrido ele só atribui o escore de confiança (ver item 1). Agora a realimentação vem do sensor geométrico, e o YOLO11n aparece como medição separada (11,45 ± 1,85 ms por quadro, com o modelo local na mesma GPU), com a presença dos objetos vinda do sensor geométrico. Os dois artigos continuam com 6 páginas.
 - [x] Resumo do PT reduzido de 293 para 245 palavras só com mudanças de redação, sem perder conteúdo; segue equivalente ao do EN (247 palavras). O IEEE recomenda de 150 a 250.
-- [ ] Conferir o limite de páginas do CROS 2027, se o evento fixa outro limite para o resumo e se aceita `\pagestyle{empty}`.
+- [ ] Antes de submeter ao CROS 2027, conferir na chamada do evento o limite de páginas, o limite do resumo e se aceita `\pagestyle{empty}`. Para a disciplina, o guia já fixa modelo IEEE Conference A4, de 4 a 6 páginas, sem linha de copyright e resumo de 150 a 250 palavras, e os dois artigos atendem.
 - [ ] (Opcional) P0-10, opção 2: reexecutar o benchmark em ordem aleatória, com telemetria da GPU.
