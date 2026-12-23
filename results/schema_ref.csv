@@ -1,0 +1,275 @@
+via,mission,answered,valid,first_error_depth,error_type,latency_ms,error
+response_schema,E1,True,False,2,model_type,7690.2,"ValidationError: 6 validation errors for BehaviorTreePlan
+root.children.0.children.0
+  Input should be an object [type=model_type, input_value='IsObjectDetected_bottle', input_type=str]
+    For further information visit https://errors.pydantic.dev/2.14/v/model_type
+root.children.0.children.1
+  Input"
+response_json_schema,E1,True,False,1,value_error,1324.4,"ValidationError: 3 validation errors for BehaviorTreePlan
+root.children.0
+  Value error, Nó composto 'Ensure_IsObjectDetected_bottle' (Selector) deve ter ao menos um filho. [type=value_error, input_value={'name': 'Ensure_IsObject...': None, 'target': None}, input_type=dict]
+    For further informati"
+response_schema,E2,True,False,2,model_type,1228.7,"ValidationError: 2 validation errors for BehaviorTreePlan
+root.children.0.children.0
+  Input should be an object [type=model_type, input_value='IsObjectDelivered_cup', input_type=str]
+    For further information visit https://errors.pydantic.dev/2.14/v/model_type
+root.children.0.children.1
+  Input s"
+response_json_schema,E2,True,False,1,value_error,7387.5,"ValidationError: 6 validation errors for BehaviorTreePlan
+root.children.0
+  Value error, Nó composto 'Ensure_IsObjectDelivered_cup' (Selector) deve ter ao menos um filho. [type=value_error, input_value={'name': 'Ensure_IsObject...': None, 'target': None}, input_type=dict]
+    For further information"
+response_schema,E3,True,False,2,model_type,1499.2,"ValidationError: 6 validation errors for BehaviorTreePlan
+root.children.0.children.0
+  Input should be an object [type=model_type, input_value='IsObjectDetected_bottle', input_type=str]
+    For further information visit https://errors.pydantic.dev/2.14/v/model_type
+root.children.0.children.1
+  Input"
+response_json_schema,E3,True,False,1,value_error,3258.1,"ValidationError: 1 validation error for BehaviorTreePlan
+root.children.0
+  Value error, Nó composto 'Ensure_IsObjectDetected_bottle' (Selector) deve ter ao menos um filho. [type=value_error, input_value={'name': 'Ensure_IsObject...': None, 'target': None}, input_type=dict]
+    For further informatio"
+response_schema,E4,True,False,2,model_type,1471.0,"ValidationError: 2 validation errors for BehaviorTreePlan
+root.children.0.children.0
+  Input should be an object [type=model_type, input_value=0, input_type=int]
+    For further information visit https://errors.pydantic.dev/2.14/v/model_type
+root.children.0.children.1
+  Input should be an object [ty"
+response_json_schema,E4,True,False,1,value_error,7402.8,"ValidationError: 6 validation errors for BehaviorTreePlan
+root.children.0
+  Value error, Nó composto 'Ensure_IsObjectDelivered_cell phone' (Selector) deve ter ao menos um filho. [type=value_error, input_value={'name': 'Ensure_IsObject...': None, 'target': None}, input_type=dict]
+    For further info"
+response_schema,P1,True,False,2,model_type,1381.3,"ValidationError: 6 validation errors for BehaviorTreePlan
+root.children.0.children.0
+  Input should be an object [type=model_type, input_value='IsObjectDetected_laptop', input_type=str]
+    For further information visit https://errors.pydantic.dev/2.14/v/model_type
+root.children.0.children.1
+  Input"
+response_json_schema,P1,True,False,1,value_error,5010.8,"ValidationError: 1 validation error for BehaviorTreePlan
+root.children.0
+  Value error, Nó composto 'Ensure_IsObjectDetected_laptop' (Selector) deve ter ao menos um filho. [type=value_error, input_value={'name': 'Ensure_IsObject...': None, 'target': None}, input_type=dict]
+    For further informatio"
+response_schema,P2,True,False,1,value_error,6124.3,"ValidationError: 4 validation errors for BehaviorTreePlan
+root.children.0
+  Value error, Nó composto 'Ensure_IsObjectDetected_umbrella' (Selector) deve ter ao menos um filho. [type=value_error, input_value={'name': 'Ensure_IsObject...': None, 'children': []}, input_type=dict]
+    For further informa"
+response_json_schema,P2,True,False,1,value_error,5621.1,"ValidationError: 2 validation errors for BehaviorTreePlan
+root.children.0
+  Value error, Nó composto 'Ensure_IsObjectDelivered_umbrella' (Selector) deve ter ao menos um filho. [type=value_error, input_value={'name': 'Ensure_IsObject...': None, 'target': None}, input_type=dict]
+    For further inform"
+response_schema,P3,True,False,2,model_type,5961.6,"ValidationError: 100 validation errors for BehaviorTreePlan
+root.children.0.children.0
+  Input should be an object [type=model_type, input_value=True, input_type=bool]
+    For further information visit https://errors.pydantic.dev/2.14/v/model_type
+root.children.0.children.1
+  Input should be an obje"
+response_json_schema,P3,True,False,1,value_error,13770.5,"ValidationError: 6 validation errors for BehaviorTreePlan
+root.children.0
+  Value error, Nó composto 'Ensure_IsObjectDelivered_cell phone' (Selector) deve ter ao menos um filho. [type=value_error, input_value={'name': 'Ensure_IsObject...': None, 'target': None}, input_type=dict]
+    For further info"
+response_schema,P4,True,False,1,value_error,5131.4,"ValidationError: 1 validation error for BehaviorTreePlan
+root.children.0
+  Value error, Nó composto 'Ensure_IsObjectDetected_scissors' (Selector) deve ter ao menos um filho. [type=value_error, input_value={'name': 'Ensure_IsObject...': None, 'children': []}, input_type=dict]
+    For further informat"
+response_json_schema,P4,True,False,1,value_error,3473.2,"ValidationError: 3 validation errors for BehaviorTreePlan
+root.children.0
+  Value error, Nó composto 'Ensure_IsObjectDetected_scissors' (Selector) deve ter ao menos um filho. [type=value_error, input_value={'name': 'Ensure_IsObject...': None, 'target': None}, input_type=dict]
+    For further informa"
+response_schema,I1,True,False,2,model_type,2692.5,"ValidationError: 2 validation errors for BehaviorTreePlan
+root.children.0.children.0
+  Input should be an object [type=model_type, input_value='IsObjectDelivered_umbrella', input_type=str]
+    For further information visit https://errors.pydantic.dev/2.14/v/model_type
+root.children.0.children.1
+  In"
+response_json_schema,I1,True,False,1,value_error,4130.7,"ValidationError: 6 validation errors for BehaviorTreePlan
+root.children.0
+  Value error, Nó composto 'Ensure_IsObjectDelivered_umbrella' (Selector) deve ter ao menos um filho. [type=value_error, input_value={'name': 'Ensure_IsObject...': None, 'target': None}, input_type=dict]
+    For further inform"
+response_schema,I2,True,False,2,model_type,4398.4,"ValidationError: 3 validation errors for BehaviorTreePlan
+root.children.0.children.0
+  Input should be an object [type=model_type, input_value='IsObjectDelivered', input_type=str]
+    For further information visit https://errors.pydantic.dev/2.14/v/model_type
+root.children.0.children.1
+  Input shoul"
+response_json_schema,I2,True,False,1,value_error,1327.6,"ValidationError: 1 validation error for BehaviorTreePlan
+root.children.0
+  Value error, Nó composto 'Ensure_IsObjectDelivered_cell phone' (Selector) deve ter ao menos um filho. [type=value_error, input_value={'name': 'Ensure_IsObject...': None, 'target': None}, input_type=dict]
+    For further infor"
+response_schema,I3,True,False,2,model_type,2548.8,"ValidationError: 2 validation errors for BehaviorTreePlan
+root.children.0.children.0
+  Input should be an object [type=model_type, input_value='IsObjectDetected_scissors', input_type=str]
+    For further information visit https://errors.pydantic.dev/2.14/v/model_type
+root.children.0.children.1
+  Inp"
+response_json_schema,I3,True,False,1,value_error,1392.4,"ValidationError: 1 validation error for BehaviorTreePlan
+root.children.0
+  Value error, Nó composto 'Ensure_IsObjectDetected_scissors' (Selector) deve ter ao menos um filho. [type=value_error, input_value={'name': 'Ensure_IsObject...': None, 'target': None}, input_type=dict]
+    For further informat"
+response_schema,I4,True,False,1,value_error,1731.0,"ValidationError: 1 validation error for BehaviorTreePlan
+root.children.0
+  Value error, Nó composto 'Ensure_IsObjectDetected_clock' (Selector) deve ter ao menos um filho. [type=value_error, input_value={'name': 'Ensure_IsObject...': None, 'children': []}, input_type=dict]
+    For further information"
+response_json_schema,I4,True,False,1,value_error,5912.3,"ValidationError: 3 validation errors for BehaviorTreePlan
+root.children.0
+  Value error, Nó composto 'Ensure_IsObjectDetected_clock' (Selector) deve ter ao menos um filho. [type=value_error, input_value={'name': 'Ensure_IsObject...': None, 'target': None}, input_type=dict]
+    For further informatio"
+response_schema,N1,True,False,2,model_type,1786.6,"ValidationError: 6 validation errors for BehaviorTreePlan
+root.children.0.children.0
+  Input should be an object [type=model_type, input_value=None, input_type=NoneType]
+    For further information visit https://errors.pydantic.dev/2.14/v/model_type
+root.children.0.children.1
+  Input should be an ob"
+response_json_schema,N1,True,False,1,value_error,6388.7,"ValidationError: 1 validation error for BehaviorTreePlan
+root.children.0
+  Value error, Nó composto 'Ensure_IsObjectDetected_cup' (Selector) deve ter ao menos um filho. [type=value_error, input_value={'name': 'Ensure_IsObject...': None, 'target': None}, input_type=dict]
+    For further information v"
+response_schema,N2,True,False,2,model_type,29808.2,"ValidationError: 7 validation errors for BehaviorTreePlan
+root.children.0.children.0
+  Input should be an object [type=model_type, input_value=None, input_type=NoneType]
+    For further information visit https://errors.pydantic.dev/2.14/v/model_type
+root.children.0.children.1
+  Input should be an ob"
+response_json_schema,N2,True,False,1,value_error,1241.1,"ValidationError: 1 validation error for BehaviorTreePlan
+root.children.0
+  Value error, Nó composto 'Ensure_IsObjectDelivered_vase' (Selector) deve ter ao menos um filho. [type=value_error, input_value={'name': 'Ensure_IsObject...': None, 'target': None}, input_type=dict]
+    For further information"
+response_schema,N3,True,False,2,model_type,8143.1,"ValidationError: 12 validation errors for BehaviorTreePlan
+root.children.0.children.0
+  Input should be an object [type=model_type, input_value='IsObjectDelivered_laptop', input_type=str]
+    For further information visit https://errors.pydantic.dev/2.14/v/model_type
+root.children.0.children.1
+  Inp"
+response_json_schema,N3,True,False,1,value_error,1218.8,"ValidationError: 2 validation errors for BehaviorTreePlan
+root.children.0
+  Value error, Nó composto 'Ensure_IsObjectDelivered_laptop' (Selector) deve ter ao menos um filho. [type=value_error, input_value={'name': 'Ensure_IsObject...': None, 'target': None}, input_type=dict]
+    For further informat"
+response_schema,N4,True,False,2,model_type,7730.2,"ValidationError: 6 validation errors for BehaviorTreePlan
+root.children.0.children.0
+  Input should be an object [type=model_type, input_value='IsObjectDetected_umbrella', input_type=str]
+    For further information visit https://errors.pydantic.dev/2.14/v/model_type
+root.children.0.children.1
+  Inp"
+response_json_schema,N4,True,False,1,value_error,17456.4,"ValidationError: 3 validation errors for BehaviorTreePlan
+root.children.0
+  Value error, Nó composto 'Ensure_IsObjectDetected_umbrella' (Selector) deve ter ao menos um filho. [type=value_error, input_value={'name': 'Ensure_IsObject...': None, 'target': None}, input_type=dict]
+    For further informa"
+response_schema,M1,True,False,2,model_type,6069.1,"ValidationError: 4 validation errors for BehaviorTreePlan
+root.children.0.children.0
+  Input should be an object [type=model_type, input_value='IsObjectDelivered_cup', input_type=str]
+    For further information visit https://errors.pydantic.dev/2.14/v/model_type
+root.children.0.children.1
+  Input s"
+response_json_schema,M1,True,False,1,value_error,2597.7,"ValidationError: 12 validation errors for BehaviorTreePlan
+root.children.0
+  Value error, Nó composto 'Ensure_IsObjectDelivered_cup' (Selector) deve ter ao menos um filho. [type=value_error, input_value={'name': 'Ensure_IsObject...': None, 'target': None}, input_type=dict]
+    For further informatio"
+response_schema,M2,True,False,2,model_type,3109.8,"ValidationError: 4 validation errors for BehaviorTreePlan
+root.children.0.children.0
+  Input should be an object [type=model_type, input_value='IsObjectDelivered', input_type=str]
+    For further information visit https://errors.pydantic.dev/2.14/v/model_type
+root.children.0.children.1
+  Input shoul"
+response_json_schema,M2,True,False,1,value_error,2977.4,"ValidationError: 12 validation errors for BehaviorTreePlan
+root.children.0
+  Value error, Nó composto 'Ensure_IsObjectDelivered_cell_phone' (Selector) deve ter ao menos um filho. [type=value_error, input_value={'name': 'Ensure_IsObject...': None, 'target': None}, input_type=dict]
+    For further inf"
+response_schema,M3,True,False,2,model_type,5688.9,"ValidationError: 4 validation errors for BehaviorTreePlan
+root.children.0.children.0
+  Input should be an object [type=model_type, input_value=None, input_type=NoneType]
+    For further information visit https://errors.pydantic.dev/2.14/v/model_type
+root.children.0.children.1
+  Input should be an ob"
+response_json_schema,M3,True,False,1,value_error,2972.2,"ValidationError: 4 validation errors for BehaviorTreePlan
+root.children.0
+  Value error, Nó composto 'Ensure_IsObjectDelivered_clock' (Selector) deve ter ao menos um filho. [type=value_error, input_value={'name': 'Ensure_IsObject...': None, 'target': None}, input_type=dict]
+    For further informati"
+response_schema,M4,True,False,2,model_type,7213.1,"ValidationError: 4 validation errors for BehaviorTreePlan
+root.children.0.children.0
+  Input should be an object [type=model_type, input_value='IsObjectDelivered_umbrella', input_type=str]
+    For further information visit https://errors.pydantic.dev/2.14/v/model_type
+root.children.0.children.1
+  In"
+response_json_schema,M4,True,False,1,value_error,17051.2,"ValidationError: 12 validation errors for BehaviorTreePlan
+root.children.0
+  Value error, Nó composto 'Ensure_IsObjectDelivered_umbrella' (Selector) deve ter ao menos um filho. [type=value_error, input_value={'name': 'Ensure_IsObject...': None, 'target': None}, input_type=dict]
+    For further infor"
+json_schema_required,E1,True,False,1,value_error,1920.8,"ValidationError: 3 validation errors for BehaviorTreePlan
+root.children.0
+  Value error, Nó composto 'Ensure_IsObjectDetected_bottle' (Selector) deve ter ao menos um filho. [type=value_error, input_value={'name': 'Ensure_IsObject...': None, 'children': []}, input_type=dict]
+    For further informati"
+json_schema_required,E2,True,False,1,value_error,3037.0,"ValidationError: 1 validation error for BehaviorTreePlan
+root.children.0
+  Value error, Nó composto 'Ensure_IsObjectDelivered_cup' (Selector) deve ter ao menos um filho. [type=value_error, input_value={'name': 'Ensure_IsObject...': None, 'children': []}, input_type=dict]
+    For further information "
+json_schema_required,E3,True,False,1,value_error,2522.7,"ValidationError: 3 validation errors for BehaviorTreePlan
+root.children.0
+  Value error, Nó composto 'Ensure_IsObjectDetected_bottle' (Selector) deve ter ao menos um filho. [type=value_error, input_value={'name': 'Ensure_IsObject...': None, 'children': []}, input_type=dict]
+    For further informati"
+json_schema_required,E4,True,False,1,value_error,2265.3,"ValidationError: 1 validation error for BehaviorTreePlan
+root.children.0
+  Value error, Nó composto 'Ensure_IsObjectDelivered_cell phone' (Selector) deve ter ao menos um filho. [type=value_error, input_value={'name': 'Ensure_IsObject...': None, 'children': []}, input_type=dict]
+    For further infor"
+json_schema_required,P1,True,False,1,value_error,6003.4,"ValidationError: 1 validation error for BehaviorTreePlan
+root.children.0
+  Value error, Nó composto 'Ensure_IsObjectDetected_laptop' (Selector) deve ter ao menos um filho. [type=value_error, input_value={'name': 'Ensure_IsObject...': None, 'children': []}, input_type=dict]
+    For further informatio"
+json_schema_required,P2,True,False,1,value_error,3764.4,"ValidationError: 1 validation error for BehaviorTreePlan
+root.children.0
+  Value error, Nó composto 'Ensure_IsObjectDelivered_umbrella' (Selector) deve ter ao menos um filho. [type=value_error, input_value={'name': 'Ensure_IsObject...': None, 'children': []}, input_type=dict]
+    For further informa"
+json_schema_required,P3,True,False,1,value_error,2738.2,"ValidationError: 1 validation error for BehaviorTreePlan
+root.children.0
+  Value error, Nó composto 'Ensure_IsObjectDelivered_cell phone' (Selector) deve ter ao menos um filho. [type=value_error, input_value={'name': 'Ensure_IsObject...': None, 'children': []}, input_type=dict]
+    For further infor"
+json_schema_required,P4,True,False,1,value_error,1260.0,"ValidationError: 3 validation errors for BehaviorTreePlan
+root.children.0
+  Value error, Nó composto 'Ensure_IsObjectDetected_scissors' (Selector) deve ter ao menos um filho. [type=value_error, input_value={'name': 'Ensure_IsObject...': None, 'children': []}, input_type=dict]
+    For further informa"
+json_schema_required,I1,True,False,1,value_error,2234.7,"ValidationError: 6 validation errors for BehaviorTreePlan
+root.children.0
+  Value error, Nó composto 'Ensure_IsObjectDelivered_umbrella' (Selector) deve ter ao menos um filho. [type=value_error, input_value={'name': 'Ensure_IsObject...': None, 'children': []}, input_type=dict]
+    For further inform"
+json_schema_required,I2,True,False,1,value_error,4756.0,"ValidationError: 1 validation error for BehaviorTreePlan
+root.children.0
+  Value error, Nó composto 'Ensure_IsObjectDelivered_cell phone' (Selector) deve ter ao menos um filho. [type=value_error, input_value={'name': 'Ensure_IsObject...': None, 'children': []}, input_type=dict]
+    For further infor"
+json_schema_required,I3,True,False,1,value_error,7447.8,"ValidationError: 3 validation errors for BehaviorTreePlan
+root.children.0
+  Value error, Nó composto 'Ensure_IsObjectDetected_scissors' (Selector) deve ter ao menos um filho. [type=value_error, input_value={'name': 'Ensure_IsObject...': None, 'children': []}, input_type=dict]
+    For further informa"
+json_schema_required,I4,True,False,1,value_error,5766.3,"ValidationError: 3 validation errors for BehaviorTreePlan
+root.children.0
+  Value error, Nó composto 'Ensure_IsObjectDetected_clock' (Selector) deve ter ao menos um filho. [type=value_error, input_value={'name': 'Ensure_IsObject...': None, 'children': []}, input_type=dict]
+    For further informatio"
+json_schema_required,N1,True,False,1,value_error,2127.4,"ValidationError: 3 validation errors for BehaviorTreePlan
+root.children.0
+  Value error, Nó composto 'Ensure_IsObjectDetected_cup' (Selector) deve ter ao menos um filho. [type=value_error, input_value={'name': 'Ensure_IsObject...': None, 'children': []}, input_type=dict]
+    For further information "
+json_schema_required,N2,True,False,1,value_error,3743.9,"ValidationError: 6 validation errors for BehaviorTreePlan
+root.children.0
+  Value error, Nó composto 'Ensure_IsObjectDelivered_vase' (Selector) deve ter ao menos um filho. [type=value_error, input_value={'name': 'Ensure_IsObject...': None, 'children': []}, input_type=dict]
+    For further informatio"
+json_schema_required,N3,True,False,1,value_error,1241.9,"ValidationError: 1 validation error for BehaviorTreePlan
+root.children.0
+  Value error, Nó composto 'Ensure_IsObjectDelivered_laptop' (Selector) deve ter ao menos um filho. [type=value_error, input_value={'name': 'Ensure_IsObject...': None, 'children': []}, input_type=dict]
+    For further informati"
+json_schema_required,N4,True,False,1,value_error,2007.4,"ValidationError: 3 validation errors for BehaviorTreePlan
+root.children.0
+  Value error, Nó composto 'Ensure_IsObjectDetected_umbrella' (Selector) deve ter ao menos um filho. [type=value_error, input_value={'name': 'Ensure_IsObject...': None, 'children': []}, input_type=dict]
+    For further informa"
+json_schema_required,M1,True,False,1,value_error,1329.7,"ValidationError: 2 validation errors for BehaviorTreePlan
+root.children.0
+  Value error, Nó composto 'Ensure_IsObjectDelivered_cup' (Selector) deve ter ao menos um filho. [type=value_error, input_value={'name': 'Ensure_IsObject...': None, 'children': []}, input_type=dict]
+    For further information"
+json_schema_required,M2,True,False,1,value_error,3646.5,"ValidationError: 2 validation errors for BehaviorTreePlan
+root.children.0
+  Value error, Nó composto 'Ensure_IsObjectDelivered_cell phone' (Selector) deve ter ao menos um filho. [type=value_error, input_value={'name': 'Ensure_IsObject...': None, 'children': []}, input_type=dict]
+    For further info"
+json_schema_required,M3,True,False,1,value_error,7672.6,"ValidationError: 2 validation errors for BehaviorTreePlan
+root.children.0
+  Value error, Nó composto 'Ensure_IsObjectDelivered_clock' (Selector) deve ter ao menos um filho. [type=value_error, input_value={'name': 'Ensure_IsObject...': None, 'children': []}, input_type=dict]
+    For further informati"
+json_schema_required,M4,True,False,1,value_error,4281.6,"ValidationError: 2 validation errors for BehaviorTreePlan
+root.children.0
+  Value error, Nó composto 'Ensure_IsObjectDelivered_umbrella' (Selector) deve ter ao menos um filho. [type=value_error, input_value={'name': 'Ensure_IsObject...': None, 'children': []}, input_type=dict]
+    For further inform"

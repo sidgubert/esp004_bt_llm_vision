@@ -1,20 +1,21 @@
 """
-Módulo de Percepção Visual (YOLO + Sensor de Câmera Simulada).
-Suporta dois modos:
-- `use_yolo=True`: executa inferência real Ultralytics YOLO (ex.: yolo11n.pt) sobre frames
-  de câmera (ou imagens sintéticas/reais associadas aos objetos no campo de visão).
-- `use_yolo=False`: modo rápido/simulado baseado no cone de visão (FOV) e distância do robô,
-  útil para benchmarks de dezenas de execuções sem gargalo de renderização.
+Percepção do robô, em dois modos:
+- geométrico (`use_yolo=False`): sensor ideal; vê todo objeto num raio de 4,2 m, através de obstáculos.
+- visual (`use_yolo=True`): YOLO sobre 4 quadros renderizados. Só entra no blackboard o que a rede
+  detecta, com a posição estimada pela caixa e pela profundidade. Nada vem do estado do simulador.
 
-Equivalente ROS 2: Nó `/yolo_perception_node` (subscreve `/camera/image_raw`, publica `/detections`).
+Equivalente ROS 2 (proposto): `/yolo_perception_node`.
 """
 from __future__ import annotations
 import math
 import os
 import time
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Tuple
+from typing import List, Optional, Tuple
+
 import numpy as np
+
+from src.render import F, SIZE, YAWS, render_view
 
 
 @dataclass
@@ -26,70 +27,49 @@ class Detection:
 
 
 class VisualPerception:
-    def __init__(self, use_yolo: bool = False, model_path: Optional[str] = None, fov_range: float = 4.2):
+    def __init__(self, use_yolo: bool = False, model_path: Optional[str] = None, fov_range: float = 4.2,
+                 seed: int = 0, model=None):
         self.use_yolo = use_yolo
         self.fov_range = fov_range
-        self.model = None
-        self.last_latency_ms: float = 0.0
-
-        if self.use_yolo:
+        self.last_latency_ms = 0.0
+        self.rng = np.random.default_rng(seed)
+        self.model = model
+        if use_yolo and model is None:
             from ultralytics import YOLO
-            weights = model_path or os.getenv("YOLO_MODEL", "yolo11n.pt")
-            self.model = YOLO(weights)
+            self.model = YOLO(model_path or os.getenv("YOLO_MODEL", "yolo11n.pt"))
 
-    def detect_in_frame(self, frame_bgr: np.ndarray) -> List[Dict]:
-        """Executa detecção real com YOLO em um frame OpenCV (BGR)."""
-        if self.model is None:
-            return []
-        t0 = time.perf_counter()
-        results = self.model.predict(frame_bgr, verbose=False, conf=0.35)
-        self.last_latency_ms = (time.perf_counter() - t0) * 1000.0
-        detections = []
-        for r in results:
-            for box in r.boxes:
-                cls_id = int(box.cls[0])
-                detections.append(
-                    {
-                        "label": r.names[cls_id],
-                        "confidence": float(box.conf[0]),
-                        "bbox": box.xyxy[0].tolist(),
-                    }
-                )
-        return detections
+    def perceive_environment(self, env) -> List[Detection]:
+        return self._detect_yolo(env) if self.use_yolo else self._detect_geometric(env)
 
-    def perceive_environment(self, env, frame_bgr: Optional[np.ndarray] = None) -> List[Detection]:
-        """
-        Retorna objetos detectados no campo de visão atual do robô.
-        Se `use_yolo=True` e um frame for fornecido, registra a latência real do YOLO
-        e funde as detecções com a projeção espacial da câmera simulada.
-        """
-        t0 = time.perf_counter()
-        yolo_labels = None
-        if self.use_yolo and frame_bgr is not None and self.model is not None:
-            raw_dets = self.detect_in_frame(frame_bgr)
-            yolo_labels = {d["label"]: d["confidence"] for d in raw_dets}
-
-        visible: List[Detection] = []
-        rx, ry = env.robot_pos
+    def _detect_geometric(self, env) -> List[Detection]:
+        out = []
         for obj in env.objects:
-            if obj.get("collected", False):
-                continue
-            ox, oy = obj["pos"]
-            dist = math.hypot(ox - rx, oy - ry)
-            if dist <= self.fov_range:
-                conf = 0.92
-                if yolo_labels is not None and obj["label"] in yolo_labels:
-                    conf = yolo_labels[obj["label"]]
-                visible.append(
-                    Detection(
-                        label=obj["label"],
-                        confidence=conf,
-                        world_pos=(ox, oy),
-                        distance=dist,
-                    )
-                )
+            dist = math.dist(obj["pos"], env.robot_pos)
+            if not obj["collected"] and dist <= self.fov_range:
+                out.append(Detection(obj["label"], 1.0, tuple(obj["pos"]), dist))
+        return out
 
-        if not self.use_yolo:
-            self.last_latency_ms = (time.perf_counter() - t0) * 1000.0
+    def _detect_yolo(self, env) -> List[Detection]:
+        views = [(env.robot_theta + yaw, *render_view(env, env.robot_theta + yaw, self.rng)) for yaw in YAWS]
+        t0 = time.perf_counter()
+        results = self.model.predict([v[1] for v in views], verbose=False, conf=0.35)
+        self.last_latency_ms = (time.perf_counter() - t0) * 1000.0
 
-        return visible
+        best: dict[str, Detection] = {}
+        for (yaw, _, depth), result in zip(views, results):
+            for box in result.boxes:
+                x1, y1, x2, y2 = box.xyxy[0].tolist()
+                cx, cy = (x1 + x2) / 2, (y1 + y2) / 2
+                # Percentil baixo no miolo da caixa: ignora o fundo que aparece pelos vãos do objeto.
+                rx, ry = max(1, (x2 - x1) / 4), max(1, (y2 - y1) / 4)
+                patch = depth[int(max(cy - ry, 0)):int(min(cy + ry, SIZE)) + 1, int(max(cx - rx, 0)):int(min(cx + rx, SIZE)) + 1]
+                z = float(np.percentile(patch, 20))
+                if not math.isfinite(z):
+                    continue
+                lateral = (cx - F) * z / F
+                x = env.robot_pos[0] + z * math.cos(yaw) + lateral * math.sin(yaw)
+                y = env.robot_pos[1] + z * math.sin(yaw) - lateral * math.cos(yaw)
+                label, conf = result.names[int(box.cls[0])], float(box.conf[0])
+                if label not in best or conf > best[label].confidence:
+                    best[label] = Detection(label, conf, (x, y), math.hypot(z, lateral))
+        return list(best.values())

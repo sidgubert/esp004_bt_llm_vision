@@ -1,0 +1,12 @@
+[
+{"id": "D1", "type": "explicit", "instruction": "Encontre o urso de pelúcia (teddy bear) e colete-o.", "instruction_en": "", "goals": [{"object": "teddy bear", "deliver": false}], "distractors": ["chair"]},
+{"id": "D2", "type": "paraphrase", "instruction": "Leve a mochila até a base.", "instruction_en": "", "goals": [{"object": "backpack", "deliver": true}], "distractors": ["chair"]},
+{"id": "D3", "type": "implicit", "instruction": "Estou com fome; traga para a base a fruta amarela e comprida.", "instruction_en": "", "goals": [{"object": "banana", "deliver": true}], "distractors": ["chair"]},
+{"id": "D4", "type": "negation", "instruction": "Não quero a maçã. Pegue a laranja.", "instruction_en": "", "goals": [{"object": "orange", "deliver": false}], "distractors": ["apple"]},
+{"id": "D5", "type": "sequence", "instruction": "Traga para a base o teclado e em seguida a mochila.", "instruction_en": "", "goals": [{"object": "keyboard", "deliver": true}, {"object": "backpack", "deliver": true}], "distractors": ["chair"]},
+{"id": "D6", "type": "sequence", "instruction": "Traga a maçã e a banana para a base, mas a banana vem primeiro.", "instruction_en": "", "goals": [{"object": "banana", "deliver": true}, {"object": "apple", "deliver": true}], "distractors": ["chair"]},
+{"id": "D7", "type": "paraphrase", "instruction": "Recolha a mala.", "instruction_en": "", "goals": [{"object": "suitcase", "deliver": false}], "distractors": ["chair"]},
+{"id": "D8", "type": "implicit", "instruction": "Quero mudar o canal da televisão; traga para a base o que preciso.", "instruction_en": "", "goals": [{"object": "remote", "deliver": true}], "distractors": ["chair"]},
+{"id": "D9", "type": "negation", "instruction": "Traga a bola para a base, mas deixe o taco de beisebol onde está.", "instruction_en": "", "goals": [{"object": "sports ball", "deliver": true}], "distractors": ["baseball bat"]},
+{"id": "D10", "type": "explicit", "instruction": "Ache a laranja (orange) e volte com ela para a base.", "instruction_en": "", "goals": [{"object": "orange", "deliver": true}], "distractors": ["chair"]}
+]

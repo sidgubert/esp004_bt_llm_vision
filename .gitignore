@@ -35,3 +35,6 @@ media/demo_mock.mp4
 
 # Arquivos temporários do LibreOffice
 .~lock.*#
+
+# Pacote anônimo gerado por scripts/make_anonymous.sh
+dist/

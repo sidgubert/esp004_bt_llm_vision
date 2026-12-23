@@ -12,7 +12,8 @@ import numpy as np
 
 
 class MobileRobotSimulator:
-    def __init__(self, scenario: Dict, world_size: float = 10.0, step_size: float = 0.25):
+    def __init__(self, scenario: Dict, world_size: float = 10.0, step_size: float = 0.25,
+                 oracle_invalidation: bool = False):
         self.scenario = copy.deepcopy(scenario)
         self.world_size = world_size
         self.step_size = step_size
@@ -28,7 +29,14 @@ class MobileRobotSimulator:
         self.perturbation = scenario.get("perturbation")
         self.perturbation_applied = False
 
+        # Objetivo: lista ordenada de {"object", "deliver"}; o formato antigo tinha um único alvo.
+        self.goals = scenario.get("goals") or [
+            {"object": scenario["goal_object"], "deliver": scenario.get("require_return", False)}
+        ]
+        self.oracle_invalidation = oracle_invalidation
+
         self.holding: Optional[str] = None
+        self.delivered: List[str] = []
         self.step_count = 0
         self.collisions = 0
         self.trajectory: List[Tuple[float, float]] = [tuple(self.robot_pos)]
@@ -95,21 +103,30 @@ class MobileRobotSimulator:
         return dist
 
     def step_perturbation(self):
-        """Aplica perturbação dinâmica no cenário (ex.: objeto muda de lugar durante a missão)."""
+        """
+        Desloca o alvo uma vez: no passo `at_step`, ou quando o robô chega a `within` metros dele.
+        O blackboard não é avisado; só `oracle_invalidation=True` apaga a estimativa antiga.
+        """
         self.step_count += 1
-        if (
-            self.perturbation
-            and not self.perturbation_applied
-            and self.step_count >= self.perturbation["at_step"]
-        ):
-            target = self.perturbation["target_label"]
-            for obj in self.objects:
-                if obj["label"] == target and not obj["collected"]:
-                    obj["pos"] = list(self.perturbation["new_pos"])
-                    # Remove memória antiga para forçar a BT a re-detectar
-                    self.known_objects.pop(target, None)
-                    self.perturbation_applied = True
-                    break
+        p = self.perturbation
+        if not p or self.perturbation_applied:
+            return
+        obj = next((o for o in self.objects if o["label"] == p["target_label"]), None)
+        if obj is None or obj["collected"]:
+            return
+        if "at_step" in p:
+            if self.step_count < p["at_step"]:
+                return
+            new_pos = p["new_pos"]
+        else:
+            if math.dist(obj["pos"], self.robot_pos) > p["within"]:
+                return
+            # Primeiro candidato fora do alcance do sensor, para o salto não ser visto de imediato.
+            new_pos = next((c for c in p["candidates"] if math.dist(c, self.robot_pos) > 4.3), p["candidates"][0])
+        obj["pos"] = list(new_pos)
+        self.perturbation_applied = True
+        if self.oracle_invalidation:
+            self.known_objects.pop(obj["label"], None)
 
     def update_perception(self, detections) -> None:
         """Atualiza o mapa semântico (blackboard) com as detecções atuais."""
@@ -124,14 +141,10 @@ class MobileRobotSimulator:
                 self.known_objects.pop(label, None)
 
     def check_mission_success(self) -> bool:
-        goal = self.scenario["goal_object"]
-        require_return = self.scenario.get("require_return", False)
-        for obj in self.objects:
-            if obj["label"] == goal:
-                if require_return:
-                    return bool(obj.get("delivered", False))
-                return bool(obj.get("collected", False))
-        return False
+        """Estado final exato: entregas certas, na ordem pedida, e nada a mais na garra."""
+        to_deliver = [g["object"] for g in self.goals if g["deliver"]]
+        to_hold = next((g["object"] for g in self.goals if not g["deliver"]), None)
+        return self.delivered == to_deliver and self.holding == to_hold
 
     def render_frame(self, status_text: str = "", size: int = 640) -> np.ndarray:
         """Renderiza o estado atual do simulador como imagem BGR (OpenCV)."""

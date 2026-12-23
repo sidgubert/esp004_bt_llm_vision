@@ -1,5 +1,7 @@
 # Checklist de Verificação Pendente — Artigo IEEE (Fase B)
 
+> Este checklist trata da versão de 18/12/2026. O artigo foi refeito em 23/12/2026; a situação atual está em [PENDENCIAS.md](paper/PENDENCIAS.md).
+
 Status em 18/12/2026. Os itens 1 a 7 foram aplicados em [artigo_pt.tex](paper/artigo_pt.tex) e [artigo_en.tex](paper/artigo_en.tex), e não resta nenhum `% TODO` nos dois arquivos. Os dois artigos têm 6 páginas. O push para o GitHub foi feito em 18/12/2026 (item 4). Faltam as decisões listadas no fim do item 7 e os pontos do guia da disciplina, listados em [PENDENCIAS.md](paper/PENDENCIAS.md).
 
 ---

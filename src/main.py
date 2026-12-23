@@ -15,7 +15,7 @@ import py_trees
 from src.llm_planner import create_planner
 from src.perception import VisualPerception
 from src.simulator import MobileRobotSimulator
-from src.bt_builder import compile_behavior_tree
+from src.bt_builder import BTExecutor, Status
 
 
 def run_single_mission(
@@ -24,7 +24,7 @@ def run_single_mission(
     model: str | None = None,
     use_yolo: bool = False,
     record_path: str | None = None,
-    max_steps: int = 180,
+    max_steps: int = 400,
 ):
     with open("config/scenarios.json", "r", encoding="utf-8") as f:
         scenarios = {s["id"]: s for s in json.load(f)}
@@ -46,10 +46,12 @@ def run_single_mission(
 
     env = MobileRobotSimulator(scenario)
     perception = VisualPerception(use_yolo=use_yolo)
-    tree = compile_behavior_tree(result.plan, env)
+    executor = BTExecutor(result.plan, env)
 
-    print("\n--- Árvore de Comportamento Gerada (Interpretável) ---")
-    print(py_trees.display.ascii_tree(tree.root))
+    print("\n--- Objetivos declarados e Árvore de Comportamento gerada ---")
+    for g in result.plan.goals:
+        print(f"  '{g.mention}' -> {g.object} ({'entregar na base' if g.deliver else 'só coletar'})")
+    print(py_trees.display.ascii_tree(executor.tree.root))
 
     writer = None
     if record_path:
@@ -60,18 +62,15 @@ def run_single_mission(
 
     for step in range(max_steps):
         env.step_perturbation()
-        frame = env.render_frame(status_text=f"{provider}:{result.model}") if (record_path or use_yolo) else None
-        detections = perception.perceive_environment(env, frame_bgr=frame)
-        env.update_perception(detections)
-
-        tree.tick()
+        env.update_perception(perception.perceive_environment(env))
+        status = executor.tick()
 
         if writer is not None:
-            frame_out = env.render_frame(status_text=f"{provider} | Root={tree.root.status.name}")
-            writer.write(frame_out)
+            writer.write(env.render_frame(status_text=f"{provider} | Root={executor.tree.root.status.name}"))
 
-        if env.check_mission_success():
-            print(f"[SUCESSO] Missão concluída em {step + 1} passos! Colisões: {env.collisions}")
+        if status == Status.SUCCESS:
+            outcome = "SUCESSO" if env.check_mission_success() else "FALHA: a árvore terminou fora do objetivo"
+            print(f"[{outcome}] {step + 1} passos, colisões: {env.collisions}")
             break
     else:
         print(f"[FALHA] Limite de {max_steps} passos atingido sem concluir a missão.")
@@ -87,9 +86,9 @@ if __name__ == "__main__":
     parser.add_argument("--scenario", default="S3_dynamic_perturbation")
     parser.add_argument("--provider", default=os.getenv("PROVIDER", "mock"), choices=["ollama", "gemini", "mock"])
     parser.add_argument("--model", default=None)
-    parser.add_argument("--use-yolo", action="store_true", help="Ativa inferência real Ultralytics YOLO")
+    parser.add_argument("--use-yolo", action="store_true", help="Percepção pelo YOLO sobre quadros renderizados (em vez do sensor geométrico)")
     parser.add_argument("--record", default=None, help="Caminho para salvar vídeo MP4 (ex.: media/demo.mp4)")
-    parser.add_argument("--max-steps", type=int, default=180)
+    parser.add_argument("--max-steps", type=int, default=400)
     args = parser.parse_args()
 
     run_single_mission(

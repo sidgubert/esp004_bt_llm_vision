@@ -1,50 +1,75 @@
-# Controle Interpretável de Robô Móvel via BTs Estruturadas por LLM e Percepção Visual
+# Controle interpretável de robô móvel com BTs validadas, geradas por LLMs compactos
 
-Projeto Final da disciplina **ESP004 — Sistemas Autônomos Robóticos** (PPGESP / IFBA — Campus Vitória da Conquista).
+<!-- identidade -->
+Projeto final da disciplina **ESP004 — Sistemas Autônomos Robóticos** (PPGESP / IFBA, Campus Vitória da Conquista).
+Autores: Sidnelson Gubert, José Alberto Díaz Amado e João Erivando Soares Marques.
+<!-- /identidade -->
 
-## 1. Visão Geral e Relação com o Seminário [S3]
-Este repositório implementa um pipeline de controle robótico interpretável inspirado em *Interpretable Robot Control via Structured Behavior Trees and Large Language Models* (`arXiv:2508.09621`), combinando:
-- **Planejamento Dual-Backend (Estratégia 3):** geração de Árvores de Comportamento (BTs) em JSON estruturado via **Ollama local** (`qwen3:1.7b`) ou **Gemini gratuito** (`gemini-3.5-flash-lite`), validado por esquema Pydantic.
-- **Execução Reativa (`py_trees`):** compilação dinâmica da BT com nós de condição ligados à percepção visual.
-- **Percepção Visual (`Ultralytics YOLO`):** detecção de objetos integrada ao *blackboard* do robô, suportando perturbações dinâmicas.
-- **Mapeamento ROS 2:** cada módulo corresponde diretamente a um nó ROS 2 (`/llm_bt_planner_node`, `/yolo_perception_node`, `/bt_executor_node` e simulação `/cmd_vel`, `/odom`).
+Um LLM local (Ollama) ou em nuvem (Gemini) converte uma instrução em português em uma árvore de comportamento (BT) em JSON.
+A BT só é executada se passar por três barreiras:
 
-## 2. Instalação (Linux / Python 3.10+)
+1. **decodificação restrita** pelo JSON Schema (Ollama);
+2. **regras estruturais** em Pydantic: primitivas, folhas e alvos permitidos (`src/schema.py`);
+3. **coerência com os objetivos declarados**: a árvore tem de perseguir os objetos que o próprio plano declarou no início.
+
+A execução usa `py_trees` sem memória, num simulador 2D com sensor geométrico ou com YOLO11n sobre quadros renderizados.
+O projeto não usa ROS 2.
+
+## Instalação
+
+Testado em Debian 13, Python 3.13 e GPU de 6 GB. Versões exatas em `requirements-lock.txt`.
+
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt && cp .env.example .env
 ```
 
-### Configurando o Ollama (Local)
 ```bash
 ollama pull qwen3:1.7b
 ```
 
-### Configurando o Gemini (Nível Gratuito)
-Gere uma chave em Google AI Studio e defina `GEMINI_API_KEY` no arquivo `.env`.
+O artigo usa também `qwen3:0.6b`, `qwen3:4b`, `llama3.2:1b` e `granite3.3:2b`.
 
-## 3. Como Executar
+O Gemini é opcional e exige `GEMINI_API_KEY` no `.env`. O arquivo `yolo11n.pt` é baixado pelo Ultralytics no primeiro uso.
 
-### Teste rápido (sem rede/Ollama)
+## Uso
+
+Verificação rápida, sem LLM nem GPU:
+
 ```bash
-python -m src.main --scenario S3_dynamic_perturbation --provider mock --record media/demo_mock.mp4
+.venv/bin/python -m tests.test_core
 ```
 
-### Execução com Ollama Local ou Gemini
-```bash
-python -m src.main --scenario S3_dynamic_perturbation --provider ollama --record media/demo_ollama.mp4
-python -m src.main --scenario S2_fetch_and_return --provider gemini --record media/demo_gemini.mp4
-```
-*(Adicione `--use-yolo` para ativar a inferência real do Ultralytics YOLO nos frames.)*
+Uma missão, com vídeo (`--provider mock` dispensa o Ollama; `--use-yolo` troca o sensor geométrico pelo YOLO):
 
-### Benchmark Quantitativo para o Artigo (Requisito R4)
 ```bash
-python -m src.evaluate --providers ollama gemini --runs 5
+.venv/bin/python -m src.main --scenario S3_dynamic_perturbation --provider ollama --use-yolo --record media/demo.mp4
 ```
-Os resultados são salvos automaticamente em `results/benchmark_raw.csv`, `results/benchmark_summary.csv` e `results/benchmark_chart.png`.
 
-## 4. Contribuição Própria (R5) e Código de Terceiros
-- **Desenvolvido pelo autor:** esquema estruturado de BTs (`src/schema.py`), planejador dual Ollama/Gemini (`src/llm_planner.py`), compilador JSON→`py_trees` com nós de percepção visual (`src/bt_builder.py`), simulador 2D com perturbações dinâmicas (`src/simulator.py`) e suíte de benchmark (`src/evaluate.py`).
-- **Bibliotecas de terceiros:** `py_trees` (BSD), `Ultralytics YOLO` (AGPL-3.0), `Pydantic` (MIT), `Ollama Python` (MIT), `google-genai` (Apache-2.0).
+Os cenários S1 a S4 (`config/scenarios.json`) servem só à demonstração. O artigo usa as 20 missões de `config/missions.json`;
+os prompts foram ajustados apenas com `config/missions_dev.json`, que tem outros objetos.
+
+## Reproduzir o artigo
+
+Cada etapa retoma de onde parou e grava em `results/`:
+
+| Etapa | Comando (`.venv/bin/python -m ...`) | Saída |
+|---|---|---|
+| Planos (LLM) | `src.evaluate plan --seeds 3` (no artigo, `think_1.7b` e `bt_granite_2b` com `--seeds 1`) | `plans.jsonl` (texto cru, tempos, telemetria) |
+| Execução, sensor geométrico | `src.evaluate simulate --seeds 3` | `episodes_geo.csv` |
+| Execução com YOLO | `src.evaluate simulate --sensor yolo --seeds 3 --workers 3 --methods hand_bt bt_gemini bt_4b bt_1.7b linear_4b linear_1.7b` | `episodes_yolo.csv`, `yolo_detections.csv` |
+| Linear com replanejamento | `src.evaluate replan --seeds 3` (e `--sensor yolo`) | `replans_*.jsonl` |
+| Tabelas | `src.evaluate summary` | `summary_*.csv` |
+| Latência, esquema, YOLO | `src.diagnostics latency`, `schema`, `yolo` | `latency_cold_warm.csv`, `schema_ref.csv`, `yolo_latency.csv` |
+| Figuras | `paper.generate_figures` | `paper/figures/` |
+
+Na RTX 2060, o Ollama 0.40.16 caiu com `CUDA error: illegal instruction` no `llama3.2:1b` (parte das chamadas, repetidas) e no
+`granite3.3:2b` (quase todas; por isso ele roda na CPU). Quedas do servidor não contam como erro de planejamento.
+
+`results/dev/` guarda o piloto com as instruções de desenvolvimento e as chamadas descartadas por queda do servidor.
+
+`results/v1_2026-12-18/` guarda os dados da primeira versão do artigo (4 cenários, invalidação por oráculo).
+
+## Código de terceiros
+
+`py_trees` (BSD), Ultralytics YOLO (AGPL-3.0), Pydantic (MIT), Ollama Python (MIT), `google-genai` (Apache-2.0).
+Figuras de `assets/sprites`: geradas por `scripts/make_sprites.py`, parte delas com glifos da Noto Color Emoji (OFL).

@@ -1,277 +1,361 @@
 \documentclass[conference,a4paper]{IEEEtran}
 
+% Versão identificada, em português. A submissão ao CROS é artigo_en.tex, que é anônima.
 \usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
-\usepackage[brazil]{babel}
+\usepackage[brazilian]{babel}
 \usepackage{amsmath,amssymb}
-\usepackage{icomma} % vírgula decimal sem espaço em modo matemático
 \usepackage{graphicx}
 \usepackage{booktabs}
 \usepackage{array}
-\usepackage{multirow}
 \usepackage{tikz}
-\usetikzlibrary{shapes.geometric, arrows.meta, positioning, fit, calc}
+\usetikzlibrary{arrows.meta, positioning}
 \usepackage{microtype}
 \usepackage[hidelinks]{hyperref}
 \usepackage{url}
 \hyphenation{arXiv}
 
-\definecolor{cDark}{RGB}{65,70,78}
-\definecolor{cBlue}{RGB}{25,95,170}
-\definecolor{cTeal}{RGB}{0,125,120}
-\definecolor{cOrange}{RGB}{195,95,15}
-\definecolor{cPurple}{RGB}{120,50,145}
-\definecolor{cGreen}{RGB}{35,130,55}
-\definecolor{cSlate}{RGB}{90,98,108}
-
-% Remove qualquer linha de copyright e cabeçalhos de rascunho
 \IEEEoverridecommandlockouts
 \pagestyle{empty}
-\renewcommand{\IEEEkeywordsname}{Palavras-chave}
+\addto\captionsbrazilian{\def\IEEEkeywordsname{Palavras-chave}}
 
-\begin{document}
-
-\title{Controle Interpretável de Robôs Móveis via Árvores de Comportamento Estruturadas por Modelos de Linguagem e Percepção Visual}
+\newcommand{\repolink}{Código e dados: \url{https://github.com/sidgubert/esp004_bt_llm_vision}.}
 
 \author{
 \IEEEauthorblockN{Sidnelson Gubert, José Alberto Díaz Amado e João Erivando Soares Marques}
 \IEEEauthorblockA{Programa de Pós-Graduação em Engenharia de Sistemas e Produtos (PPGESP)\\
-Instituto Federal da Bahia (IFBA) -- Campus Vitória da Conquista\\
-Vitória da Conquista, BA, Brasil\\
+Instituto Federal da Bahia (IFBA) -- Campus Vitória da Conquista, Bahia, Brasil\\
 E-mail: sidgubert@gmail.com, jose\_diaz@ifba.edu.br, erivando@ifba.edu.br}
 }
+
+\begin{document}
+
+\title{Controle Interpretável de Robôs Móveis com Árvores de Comportamento Validadas, Geradas por Modelos de Linguagem Compactos}
 
 \maketitle
 \thispagestyle{empty}
 
 \begin{abstract}
-Traduzir instruções em linguagem natural em comandos para robôs móveis exige representações intermediárias auditáveis e reativas a mudanças físicas. Scripts imperativos gerados diretamente por Modelos de Linguagem de Grande Porte (LLMs) dificultam a verificação prévia e perdem eficácia quando objetos se deslocam após o planejamento. Este trabalho apresenta e avalia uma arquitetura que converte essas instruções em Árvores de Comportamento (\textit{Behavior Trees} -- BTs) estruturadas em JSON, validadas recursivamente por esquemas Pydantic e compiladas em controladores reativos \texttt{py\_trees}, realimentados por um sensor geométrico de campo de visão. Uma camada dupla de planejamento permite comparar a inferência local (\texttt{qwen3:1.7b} via Ollama, em GPU de 6~GB) e em nuvem via API gratuita (\texttt{gemini-3.5-flash-lite}). Propõe-se ainda um mapeamento dos módulos para nós e tópicos ROS~2. Em quatro cenários simulados (busca, retorno à base, distrator e alvo deslocado durante a missão; 20 execuções por abordagem), a taxa de sucesso foi de 50,0\% na linha de base estática, restrita por construção a um único alvo, 95,0\% no modelo em nuvem (uma requisição sem resposta da API) e 100,0\% no modelo local de 1,7B, sem colisões. A latência média de planejamento local foi de 17,41~$\pm$~13,82~s (mediana de 5,82~s); após 9 execuções iniciais em torno de 32~s, as 11 seguintes ficaram em 5,29~$\pm$~0,31~s. Em execução separada, com o modelo local na mesma GPU, a rede YOLO11n levou 11,45~$\pm$~1,85~ms por quadro, mas a presença dos objetos vem do sensor geométrico.
+Um modelo de linguagem pequeno, rodando num notebook, consegue escrever uma árvore de comportamento (BT) para um robô móvel, mas uma árvore bem formada ainda pode perseguir o objetivo errado. Estudamos até que ponto modelos compactos, sem ajuste fino, são confiáveis nesse papel e o que a árvore acrescenta quando o plano está certo. O modelo primeiro declara quais objetos coletar e entregar e só depois escreve a árvore; um validador rejeita árvores que não correspondem à declaração. Em 20 instruções em português (explícitas, parafraseadas, implícitas, com negação e com ordem), com três sementes cada, o Qwen3 de 1,7B produziu 57\% de planos corretos, com latência mediana em regime estável de 5,4~s em missões de um objeto; o de 4B, 88\%; e um modelo em nuvem, 100\%. Sem objetivos declarados, a decodificação restrita deixou todos os planos do modelo de 1,7B bem formados, mas 75\% deles errados; com objetivos declarados, os planos errados que chegam ao robô caíram para 22\%. Com o alvo deslocado durante a aproximação e sensor ideal, toda BT correta se recuperou, contra 1 de 27 planos lineares corretos do mesmo modelo. Com o YOLO11n sobre quadros de câmera renderizados, as BTs corretas do modelo de 1,7B tiveram sucesso em 85\% das execuções com alvo deslocado, e os planos lineares, em 11\%. Todos os resultados vêm de simulação.
 \end{abstract}
 
 \begin{IEEEkeywords}
-Árvores de Comportamento, Modelos de Linguagem, Robótica Móvel, Percepção Visual, Controle Interpretável, ROS~2.
+Árvores de comportamento, grandes modelos de linguagem, robôs móveis, planejamento de tarefas, decodificação restrita, detecção de objetos.
 \end{IEEEkeywords}
+
+
 
 \section{Introdução}
 
-Interfaces baseadas em linguagem natural reduzem a necessidade de programação manual na especificação de missões para robôs autônomos de serviço e inspeção. Quando um Modelo de Linguagem de Grande Porte (LLM) sintetiza diretamente código imperativo ou sequências abertas de ações, falhas sintáticas, chamadas a funções inexistentes e ausência de monitoramento contínuo do estado físico comprometem a execução em ambientes sujeitos a variações geométricas \cite{ahn2022saycan,liang2023code}. Se um objeto-alvo é reposicionado enquanto o robô se desloca, planos estáticos lineares prosseguem até a coordenada antiga e falham na etapa de preensão, exigindo novas chamadas ao modelo gerador com custo adicional de tempo.
+A linguagem natural reduz o custo de especificar missões para robôs de serviço e inspeção, e grandes modelos de linguagem (LLMs) já convertem instruções em sequências de habilidades \cite{ahn2022saycan} ou em programas \cite{liang2023code}. Restam dois pontos fracos. O plano gerado pode ser malformado ou perseguir o objetivo errado, e um plano em malha aberta falha quando a cena muda: se o alvo se move durante a aproximação, um plano linear precisa consultar o modelo de novo. As árvores de comportamento (BTs) tratam o segundo ponto ao reavaliar as condições a cada ciclo de controle \cite{colledanchise2018bt,iovino2022survey}, o que as torna um bom formato de saída para modelos de linguagem.
 
-Árvores de Comportamento (\textit{Behavior Trees} -- BTs) contornam a rigidez de sequências lineares e o acoplamento de transições típico de Máquinas de Estados Finitos por meio de uma propagação cíclica de sinais (\textit{ticks}) a partir de um nó raiz \cite{colledanchise2018bt,iovino2022survey}. Nessa representação hierárquica, nós de controle (\textit{Sequence} e \textit{Selector}) combinam verificações instantâneas de estado (\textit{Condition}) e rotinas motoras (\textit{Action}). Caso uma condição perceptual deixe de ser satisfeita no meio da missão, o fluxo de execução retorna automaticamente ao sub-ramo de busca ou aproximação no ciclo seguinte, sem intervenção humana nem replanejamento simbólico.
-
-Chekam \textit{et al.} \cite{chekam2025interpretable} usaram LLMs para compor BTs estruturadas voltadas à interação humano-robô, acionando módulos de rastreamento de pessoas e reconhecimento de gestos, e relataram acurácia média de 94\% entre cognição e execução. Para a implantação em plataformas móveis com recursos computacionais restritos, duas questões práticas permanecem em aberto. A primeira (Q1) é qual a menor escala de parâmetros com a qual um modelo executado localmente em uma única GPU de consumo (6~GB de VRAM), compartilhada com o detector visual, gera árvores recursivas válidas sem ajuste fino (\textit{fine-tuning}) específico de domínio. A segunda (Q2) é como fechar a malha entre a detecção de objetos em tempo de execução e os nós de condição da BT quando o alvo é deslocado durante a missão ou há objetos distratores.
-
-Este artigo examina essas duas questões com um pipeline que integra geração estruturada de BTs por modelos de linguagem, validação estrutural por esquema, percepção visual baseada na família YOLO \cite{redmon2016yolo,jocher2024yolo11} e simulação cinemática 2D, com um mapeamento proposto para o ecossistema ROS~2 \cite{macenski2022ros2}. As contribuições deste trabalho são:
+Trabalhos anteriores mostraram que LLMs podem comandar robôs por meio de BTs, seja acionando \emph{plugins} de uma árvore predefinida \cite{chekam2025interpretable}, seja gerando a árvore com modelos ajustados de 7B \cite{izzo2024btgenbot} e de 1B parâmetros \cite{izzo2026btgenbot2}. Sabe-se menos sobre modelos compactos \emph{sem} ajuste fino, sobre o que a validação do plano de fato detecta e sobre quanto da robustez a mudanças vem da BT, e não do LLM. Estudamos três questões:
 \begin{itemize}
-    \item um esquema recursivo de validação em Pydantic \cite{pydantic} acoplado a um compilador automático JSON$\rightarrow$\texttt{py\_trees} \cite{pytrees}, que restringe a saída do modelo a quatro condições perceptuais e cinco ações motoras verificáveis antes da execução;
-    \item um planejador com \textit{backends} intercambiáveis, local via Ollama \cite{ollama} (\texttt{qwen3:1.7b}) e remoto via API gratuita (\texttt{gemini-3.5-flash-lite} \cite{gemini35}), com análise do truncamento de esquemas recursivos na decodificação restrita e comparação entre modelos locais de 0,6B, 1,7B e 4B;
-    \item a realimentação em malha fechada entre um sensor geométrico e o \textit{blackboard}, que recupera o alvo deslocado sem nova consulta ao LLM, avaliada no benchmark com invalidação da estimativa pelo simulador;
-    \item um protocolo experimental em quatro cenários com comparação quantitativa contra uma linha de base estática, avaliando validade estrutural, taxa de sucesso, número de passos, colisões e distribuição de latência; código e dados estão disponíveis em \url{https://github.com/sidgubert/esp004_bt_llm_vision}.
+    \item \textbf{Q1.} Com que confiabilidade modelos locais de 0,6B a 4B parâmetros, sem ajuste fino, convertem instruções variadas (parafraseadas, implícitas, com negação, com ordem) em BTs corretas?
+    \item \textbf{Q2.} Que erros de planejamento a decodificação restrita e a validação por esquema evitam, e quais elas escondem?
+    \item \textbf{Q3.} Quando o alvo é deslocado durante a aproximação, o que a BT ganha sobre um plano linear gerado pelo mesmo LLM, com sensor ideal e com um detector real na malha?
 \end{itemize}
+
+As contribuições são: (i) um formato de plano em que o modelo declara os objetivos antes da árvore, e um validador que rejeita árvores incoerentes com eles; (ii) evidência de que restringir os alvos às classes do detector pode transformar um erro detectável em um erro silencioso, e de que declarar os objetivos antes atenua o problema, com clareza no modelo de 1,7B; (iii) um benchmark com 20 instruções de cinco tipos, cenários sorteados, limite superior escrito à mão, planos lineares com e sem replanejamento e o YOLO11n \cite{jocher2024yolo11} sobre quadros renderizados; e (iv) uma análise de latência que separa a carga do modelo da geração, com telemetria da GPU. \repolink
 
 \section{Trabalhos Relacionados}
 
-Árvores de Comportamento são adotadas em robótica pela modularidade e pela separação entre a definição das folhas funcionais e a lógica de composição hierárquica \cite{colledanchise2018bt}. O levantamento de Iovino \textit{et al.} \cite{iovino2022survey} analisou mais de 160 trabalhos, com aplicações em manipulação, robótica móvel terrestre e veículos aéreos. Os autores observaram que a síntese automática de árvores dependia de planejadores simbólicos PDDL, métodos evolutivos ou aprendizagem por reforço, técnicas que exigem modelagem formal prévia do domínio ou grande volume de interações simuladas.
+As BTs são valorizadas na robótica pela modularidade e pela reatividade \cite{colledanchise2018bt}; o levantamento de Iovino \emph{et al.} \cite{iovino2022survey} cobre mais de 160 trabalhos, em que as árvores são em geral escritas à mão, planejadas ou aprendidas. Entre as abordagens com LLMs, o LLM-BRAIn \cite{lykov2023llmbrain} ajusta um modelo de 7B com pares sintéticos de instrução e árvore, e Cao e Lee \cite{cao2023btllm} consultam o GPT-3 e o ChatGPT fase a fase. O LLM-BT \cite{zhou2024llmbt} converte passos escritos pelo ChatGPT em árvore por regras fixas e a expande em execução quando uma ação falha, por exemplo depois que um objeto cai. O LLM-as-BT-Planner \cite{ao2025planner} compara estratégias de prompt para o GPT-4 e modelos ajustados de até 13B em tarefas de montagem.
 
-Os primeiros trabalhos que aplicaram modelos fundacionais de linguagem à robótica buscaram ancorar o conhecimento semântico desses modelos às capacidades físicas do robô. No método SayCan, Ahn \textit{et al.} \cite{ahn2022saycan} ponderaram a probabilidade linguística de ações candidatas por funções de valor (\textit{affordances}) associadas a habilidades pré-treinadas, produzindo planos sequenciais. Liang \textit{et al.} \cite{liang2023code} propuseram o paradigma \textit{Code as Policies}, no qual o LLM gera programas em Python que invocam primitivas de percepção e controle. A síntese aberta de código é flexível, mas dificulta a inspeção da política resultante e deixa ao código gerado a responsabilidade de implementar o tratamento de falhas.
-
-Para preservar verificabilidade e reatividade em tempo de execução, pesquisas subsequentes passaram a empregar a própria BT como linguagem-alvo do modelo generativo. Lykov e Tsetserukou \cite{lykov2023llmbrain} desenvolveram o LLM-BRAIn, ajustando um modelo baseado no Alpaca~7B sobre exemplos sintéticos para converter comandos textuais em árvores XML executáveis a bordo. Cao e Lee \cite{cao2023btllm} combinaram prompts em fases e etapas com a busca por \textit{embeddings} de BTs para gerar árvores com o GPT-3 e o ChatGPT em domínios distintos, sem uma biblioteca predefinida de tarefas primitivas. Com foco na execução embarcada, Izzo, Bardaro e Matteucci \cite{izzo2024btgenbot} apresentaram o BTGenBot, relatando resultados satisfatórios com modelos abertos de até 7 bilhões de parâmetros ajustados com LoRA, em nove tarefas que incluem navegação e manipulação.
-
-O presente trabalho parte da formulação de Chekam \textit{et al.} \cite{chekam2025interpretable}, que propuseram BTs estruturadas geradas por LLMs como camada interpretável entre instruções conversacionais de operadores humanos e subsistemas robóticos modulares. Aquele trabalho validou a abordagem em interação humano-robô, com plugins de rastreamento de pessoas e gestos; este a estende em três frentes. Primeiro, dispensa ajuste fino supervisionado ao combinar \textit{few-shot prompting} com validação recursiva de tipos em modelos compactos da família Qwen3 \cite{yang2025qwen3}. Segundo, avalia a reatividade dos nós de condição espacial e de posse do objeto sob perturbação posicional no meio da trajetória. Terceiro, compara quantitativamente a execução local em GPU de 6~GB com o planejamento remoto via API gratuita.
-
-\section{Fundamentação e Metodologia}
-
-\begin{figure*}[t]
-\centering
-\resizebox{\textwidth}{!}{%
-\begin{tikzpicture}[
-    font=\footnotesize\sffamily,
-    node distance=0.55cm and 0.65cm,
-    box/.style={draw=#1, fill=#1!8, rounded corners=3pt, thick, align=center, minimum height=1.05cm, inner sep=5pt},
-    ros/.style={font=\scriptsize\ttfamily, text=black!75, align=center},
-    arr/.style={-{Stealth[length=2.2mm, width=1.6mm]}, thick, draw=black!75}
-]
-    % Bloco 1: Instrucao
-    \node[box=cDark, minimum width=2.45cm] (instr) {\textbf{Instrução Natural}\\{\scriptsize Ex.: ``Localize a caneca}\\{\scriptsize e retorne à base''}};
-
-    % Bloco 2: Planejador Dual
-    \node[box=cBlue, right=1.15cm of instr, minimum width=3.3cm] (llm) {\textbf{Planejador LLM Dual}\\{\scriptsize Local: Ollama (\texttt{qwen3:1.7b})}\\{\scriptsize Nuvem: \texttt{gemini-3.5-flash-lite}}};
-
-    % Bloco 3: Validacao Pydantic
-    \node[box=cTeal, right=1.25cm of llm, minimum width=2.95cm] (schema) {\textbf{Validador Estrutural}\\{\scriptsize Esquema Pydantic}\\{\scriptsize \texttt{BehaviorTreePlan} (JSON)}};
-
-    % Bloco 4: Executor BT
-    \node[box=cOrange, right=1.45cm of schema, minimum width=3.15cm] (bt) {\textbf{Compilador e Executor BT}\\{\scriptsize \texttt{py\_trees} (\texttt{memory=False})}\\{\scriptsize 4 Condições $\mid$ 5 Ações}};
-
-    % Bloco 5: Simulador 2D
-    \node[box=cPurple, below=1.0cm of bt, minimum width=3.15cm] (sim) {\textbf{Ambiente e Cinemática 2D}\\{\scriptsize Desvio com memória de contorno}\\{\scriptsize Perturbação dinâmica no passo $k$}};
-
-    % Bloco 6: Percepcao Visual
-    \node[box=cGreen, below=1.0cm of schema, minimum width=2.95cm] (perc) {\textbf{Percepção Visual}\\{\scriptsize Ultralytics \texttt{yolo11n.pt}}\\{\scriptsize ou Sensor FOV ($r = 4,2$~m)}};
-
-    % Bloco 7: Blackboard
-    \node[box=cSlate, below=1.0cm of llm, minimum width=3.3cm] (bb) {\textbf{\textit{Blackboard} Semântico}\\{\scriptsize \texttt{known\_objects[classe] = (x, y)}}\\{\scriptsize \texttt{robot\_pos}, \texttt{holding}}};
-
-    % Setas principais
-    \draw[arr] (instr) -- node[above, font=\scriptsize]{Texto} (llm);
-    \draw[arr] (llm) -- node[above, font=\scriptsize]{JSON} (schema);
-    \draw[arr] (schema) -- node[above, font=\scriptsize]{BT válida} (bt);
-    \draw[arr] (bt) -- node[right, font=\scriptsize]{Comandos ($\Delta x, \Delta y$)} (sim);
-    \draw[arr] (sim) -- node[below, font=\scriptsize]{Quadro BGR} (perc);
-    \draw[arr] (perc) -- node[below, font=\scriptsize]{Detecções} (bb);
-    \draw[arr] (bb.north) -- ++(0,0.40) -| node[pos=0.25, above, font=\scriptsize]{Consulta em cada \textit{tick()}} ([xshift=-0.55cm]bt.south);
-
-    % Rotulos ROS 2
-    \node[ros, above=0.08cm of llm] {/llm\_bt\_planner\_node (/generate\_bt) [proposto]};
-    \node[ros, above=0.08cm of bt] {/bt\_executor\_node (py\_trees\_ros) [proposto]};
-    \node[ros, below=0.08cm of perc] {/yolo\_perception\_node [proposto]};
-    \node[ros, below=0.08cm of sim] {Gazebo + Nav2 (/cmd\_vel, /odom) [proposto]};
-\end{tikzpicture}%
-}
-\caption{Arquitetura do sistema proposto integrando planejamento estruturado dual (local/nuvem), validação recursiva Pydantic, execução reativa em \texttt{py\_trees} e realimentação perceptual no \textit{blackboard}. Os rótulos em fonte monoespaçada indicam o mapeamento proposto para nós e interfaces ROS~2, ainda não implementado.}
-\label{fig:arquitetura}
-\end{figure*}
-
-A arquitetura divide a operação em duas etapas, conforme a Fig.~\ref{fig:arquitetura}: uma síntese estruturada, executada uma única vez ao receber a instrução da missão, e uma malha síncrona de percepção e controle reativo. Como o plano é gerado antes do início da malha, a latência de inferência do modelo de linguagem não altera a frequência de atualização do controlador de movimento.
-
-\subsection{Formulação Reativa da Árvore de Comportamento}
-
-Uma Árvore de Comportamento é uma árvore enraizada na qual um sinal periódico (\textit{tick}) é gerado na raiz e propagado em profundidade \cite{colledanchise2018bt}. Cada nó retorna ao seu pai um dentre três estados discretos: \texttt{SUCCESS}, \texttt{FAILURE} ou \texttt{RUNNING}. Nesta arquitetura utilizam-se dois operadores compostos instanciados sem memória interna (\texttt{memory=False} na biblioteca \texttt{py\_trees}). O nó \texttt{Sequence} ($[-]$) avalia seus filhos da esquerda para a direita desde o primeiro filho a cada ciclo, retornando \texttt{FAILURE} ou \texttt{RUNNING} imediatamente caso um filho produza um desses estados, e \texttt{SUCCESS} apenas quando todos os filhos têm êxito. Já o nó \texttt{Selector} ou \textit{Fallback} ($[\circ]$) percorre seus filhos sequencialmente até que um deles retorne \texttt{SUCCESS} ou \texttt{RUNNING}, reportando \texttt{FAILURE} somente se todas as alternativas falharem.
-
-Como os nós compostos não têm memória, cada \textit{tick} reavalia as condições a partir da raiz, e uma condição que deixa de ser satisfeita é detectada no \textit{tick} seguinte. Para qualquer subobjetivo parametrizado por um objeto-alvo $o$, o padrão estrutural adotado acopla um nó de condição $C(o)$ antes da ação correspondente $A(o)$ dentro de um \texttt{Selector}, compondo os subobjetivos sob uma \texttt{Sequence} global:
-\begin{equation}
-\mathcal{T}_{\text{missão}} = \text{Seq}\big( \text{Sel}(C_1, A_1),\, \text{Sel}(C_2, A_2),\, \dots,\, \text{Sel}(C_m, A_m) \big).
-\label{eq:bt_pattern}
-\end{equation}
-Suponha que o robô esteja próximo do objeto ($C_2 = \texttt{SUCCESS}$) no passo $t$ e que o objeto seja deslocado externamente no passo $t+1$. Nesse caso, $C_1$ (detecção) e $C_2$ (proximidade) passam a \texttt{FAILURE} no primeiro \textit{tick} executado após a atualização do \textit{blackboard}, e o fluxo volta para exploração ($A_1$) ou aproximação ($A_2$).
-
-\subsection{Gramática de Primitivas e Validação Recursiva}
-
-Para rejeitar chamadas a primitivas inexistentes e estruturas malformadas, a saída do LLM é validada contra o modelo recursivo \texttt{BehaviorTreePlan} implementado em Pydantic (\texttt{src/schema.py}). Cada nó \texttt{BTNodeSpec} exige os campos \texttt{name}, \texttt{type} $\in \{\texttt{Sequence}, \texttt{Selector}, \texttt{Condition}, \texttt{Action}\}$, \texttt{primitive}, \texttt{target} e a lista recursiva \texttt{children}. Um validador estrutural pós-análise impõe duas invariantes: nós compostos devem conter ao menos um filho, e nós folha devem possuir \texttt{children = []} e referenciar obrigatoriamente uma primitiva pertencente aos conjuntos fechados do domínio.
-
-O conjunto fechado de condições perceptuais compreende quatro verificações instantâneas sobre o \textit{blackboard}: \texttt{IsObjectDetected(target)}, que verifica se a classe-alvo consta nas detecções válidas do \textit{blackboard} ou já está sob posse do robô; \texttt{IsNearObject(target)}, verdadeira quando a distância euclidiana até a posição estimada do alvo satisfaz $d \le 0,65$~m; \texttt{IsHoldingObject(target)}, verdadeira quando o efetuador detém o objeto; e \texttt{IsAtBase}, satisfeita quando a distância até a coordenada inicial da base atende $d \le 0,60$~m. O conjunto de ações compreende cinco comportamentos: \texttt{ExploreEnvironment} (varredura por pontos de passagem cobrindo os quatro quadrantes da arena), \texttt{MoveToObject(target)}, \texttt{PickObject(target)} (habilitada para raio físico $d \le 0,80$~m), \texttt{ReturnToBase} e \texttt{DropObject(target)}.
-
-\subsection{Percepção Visual e Mapeamento para ROS 2}
-\label{sec:percepcao}
-
-O módulo perceptual (\texttt{src/perception.py}) opera sobre o estado visual do ambiente em dois modos selecionáveis. No modo de inferência convolucional real (\texttt{-{}-use-yolo}), cada quadro BGR de $640 \times 640$ pixels é processado pela rede pré-treinada \texttt{yolo11n.pt} \cite{jocher2024yolo11} com limiar de confiança de 0,35. Os rótulos e escores detectados são fundidos com a projeção espacial dentro do raio sensorial de $r_{\text{fov}} = 4,2$~m do robô. No modo geométrico, empregado em todas as execuções do benchmark quantitativo (Seção~\ref{sec:resultados}), o sensor emula o mesmo alcance radial de $4,2$~m sobre os objetos não coletados, sem inferência convolucional. Para tratar inconsistências temporais no \textit{blackboard}, o registro de um objeto em \texttt{known\_objects} é removido sempre que o robô entra em uma vizinhança de $1,5$~m da última coordenada memorizada e o sensor não confirma sua presença. A BT então retoma a busca ativa.
-
-O sistema foi implementado em Python, sem dependência de ROS~2, para permitir a execução autocontida de baterias estatísticas. Cada componente foi organizado de modo a corresponder a um nó de uma topologia padrão em ROS~2 \cite{macenski2022ros2}, conforme o mapeamento proposto na Fig.~\ref{fig:arquitetura}; essa transposição não foi implementada nem avaliada neste trabalho. Nela, o compilador \texttt{bt\_builder.py} corresponderia a \texttt{py\_trees\_ros}, e o deslocamento incremental \texttt{move\_towards}, ao envio de metas locais de navegação ao servidor Nav2 \cite{macenski2020nav2}.
-
-\section{Implementação e Experimentos}
-
-Os experimentos foram executados em um notebook com Debian Linux, processador x86\_64, 32~GB de RAM e GPU NVIDIA GeForce RTX~2060 com 6~GB (6144~MiB) de VRAM, usando Python~3.13.5, \texttt{py\_trees}~2.6.0, \texttt{Pydantic}~2.14.4, \texttt{Ultralytics}~8.4.247, \texttt{torch}~2.16.0 (CUDA~13.2), \texttt{google-genai}~3.11.1 e servidor Ollama~0.40.16 (cliente \texttt{ollama}~0.6.5), com todas as versões fixadas em \path{requirements-lock.txt}. O \texttt{qwen3:1.7b} tem \textit{digest} \texttt{8f68893c685c}, e o \texttt{gemini-3.5-flash-lite} foi consultado em 18/12/2026. No benchmark principal, a GPU operou limitada a 35~W; as medições complementares do script \path{src/diagnostics.py}, feitas depois com o notebook na rede elétrica, ocorreram sob 85~W e não têm tempos diretamente comparáveis.
-
-\subsection{Engenharia de Prompt, Decodificação e Escala Local}
-
-Durante a validação preliminar do planejador (\texttt{src/llm\_planner.py}), três fatores técnicos definiram a configuração final dos motores generativos. Nos modelos locais da família Qwen3 \cite{yang2025qwen3}, o modo de raciocínio, ativo por padrão, antecede o JSON com uma cadeia de pensamento: em S3 (uma execução por configuração), elevou a latência de 5,03 para 14,20~s no \texttt{qwen3:1.7b} e de 7,42 para 62,96~s no \texttt{qwen3:4b} (3944 tokens gerados, contra 449), e uma chamada a frio ao de 4B sob 35~W, não registrada em log, excedeu o limite de 120~s do cliente. Sob instrução puramente \textit{zero-shot}, modelos compactos também inseriram o identificador da primitiva no campo \texttt{name} (deixando \texttt{primitive} nulo) e aninharam filhos dentro de nós folha. A desativação explícita desse bloco (\texttt{think=False}, temperatura 0,1 e limite \texttt{num\_predict=1024}), somada a um único exemplo \textit{few-shot} no prompt de sistema utilizando um objeto disjunto dos cenários de teste (\texttt{"book"}), suprimiu ambos os erros estruturais sem expor os alvos avaliados.
-
-Observou-se ainda uma assimetria no tratamento de gramáticas recursivas entre a inferência local e a API em nuvem. O motor Ollama aplica diretamente o JSON Schema recursivo exportado pelo Pydantic (\texttt{model\_json\_schema()} no parâmetro \texttt{format}). Já o envio da classe autorreferente \texttt{BehaviorTreePlan} ao parâmetro \texttt{response\_schema} do SDK \texttt{google-genai} truncou as referências cíclicas (\texttt{\$ref}): com a raiz na profundidade~0, só ela é restringida, pois sua lista \texttt{children} sai com itens irrestritos (\texttt{items:~\{\}}), e o decodificador remoto emitiu inteiros ou cadeias \texttt{"..."} no lugar das folhas, rejeitadas pela validação na profundidade~2. A configuração de \texttt{response\_mime\_type="application/json"} guiada pelo prompt estruturado, seguida da validação recursiva integral no cliente via Pydantic e de até cinco tentativas com recuo linear (3, 6, 9 e 12~s) para erros transitórios \texttt{503/429}, restabeleceu a síntese em profundidade completa.
-
-Na escolha da escala local, compararam-se três variantes densas: \texttt{qwen3:0.6b} (522~MB), \texttt{qwen3:1.7b} (1,4~GB) e \texttt{qwen3:4b} (2,5~GB). Como os ensaios que motivaram a escolha não foram registrados, a comparação foi repetida fora do benchmark com \path{src/diagnostics.py}, com uma execução por cenário ($N = 4$ por modelo). A árvore do modelo de 0,6B para S4 foi rejeitada pelo validador (3 de 4 missões concluídas); os de 1,7B e 4B concluíram as quatro, com latência média de 4,96 e 8,76~s (3,28~s no de 0,6B). Adotou-se o \texttt{qwen3:1.7b} por ser o menor modelo a concluir as quatro missões e por ocupar menos memória que o de 4B, deixando espaço nos 6~GB de VRAM para a rede \texttt{yolo11n.pt}.
-
-\subsection{Cenários de Teste, Simulador e Linha de Base}
-
-O ambiente simulado (\texttt{src/simulator.py}) representa uma arena planar contínua de $10,0 \times 10,0$~m com passo cinemático máximo de $0,25$~m por \textit{tick} e margem de colisão de $0,25$~m em torno das bordas e de obstáculos retangulares. Para evitar oscilações simétricas de desvio local diante de barreiras perpendiculares à linha de visada, o controlador \texttt{move\_towards} memoriza o sinal angular ($\pm 1$) do primeiro desvio livre de colisão ($\pm 0,45$ a $\pm 2,0$~rad) até que a trajetória direta ao ponto-alvo volte a ficar desimpedida.
+A Tabela~\ref{tab:related} compara os trabalhos mais próximos. Em Chekam \emph{et al.} \cite{chekam2025interpretable}, o GPT-4o escolhe ferramentas que ativam nós de uma árvore predefinida, em um drone e em um robô com pernas. O BTGenBot \cite{izzo2024btgenbot} ajusta modelos de 7B e verifica as árvores com uma ferramenta de sintaxe e um validador próprio. O BTGenBot-2 \cite{izzo2026btgenbot2} ajusta um modelo de 1B, restringe a saída a um vocabulário fechado e regenera uma subárvore com o LLM quando um nó falha em execução. O LLM-BT trata perturbações, mas não relata linha de base quantitativa, e nenhum dos outros três relata um plano linear como linha de base nem um alvo deslocado durante a missão. À parte, Tam \emph{et al.} \cite{tam2024speak} mostraram que restrições de formato podem degradar o raciocínio de LLMs; observamos uma forma concreta desse efeito na identificação do alvo.
 
 \begin{table}[t]
 \centering
-\caption{Cenários Experimentais Avaliados na Arena $10 \times 10$~m}
-\label{tab:cenarios}
+\caption{Trabalhos mais Próximos sobre LLMs e BTs}
+\label{tab:related}
 \footnotesize
-\setlength{\tabcolsep}{4pt}
-\begin{tabular}{@{}llccp{3.35cm}@{}}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}p{1.28cm}p{1.72cm}p{1.72cm}p{1.9cm}p{1.3cm}@{}}
 \toprule
-\textbf{ID} & \textbf{Alvo} & \textbf{Obst.} & \textbf{Retorno} & \textbf{Condição Específica da Missão} \\
+\textbf{Trabalho} & \textbf{Modelo} & \textbf{Saída do LLM} & \textbf{Verificação antes de executar} & \textbf{Alvo deslocado} \\
 \midrule
-S1 & \texttt{bottle} & 1 & Não & Busca e coleta simples com cadeira presente na sala \\
-S2 & \texttt{cup} & 1 & Sim & Coleta de caneca atrás de barreira vertical e entrega na base $(1,0;\,1,0)$ \\
-S3 & \texttt{bottle} & 1 & Não & Perturbação no passo 35: alvo salta de $(6,5;\,7,0)$ para $(2,5;\,8,0)$ \\
-S4 & \texttt{cell phone} & 2 & Sim & Rejeição explícita de distrator (\texttt{chair}), 2 obstáculos e retorno à base \\
+\cite{chekam2025interpretable} & GPT-4o, nuvem & Ferramenta em BT fixa & Ferramenta existe & Não relatado \\
+\cite{izzo2024btgenbot} & 7B, LoRA & Árvore XML & Sintaxe; validador \emph{offline} & Não relatado \\
+\cite{izzo2026btgenbot2} & 1B, QLoRA & Árvore XML & Vocabulário fechado & Não relatado$^{*}$ \\
+\cite{zhou2024llmbt} & ChatGPT, nuvem & Passos convertidos em BT & Não relatada & Objeto caído ou bloqueado \\
+\textbf{Este} & 0,6B--4B e nuvem, sem ajuste fino & Objetivos e árvore JSON & Estrutura, alvos e coerência & Sim, contra planos lineares \\
+\bottomrule
+\end{tabular}
+\par\vspace{2pt}{\scriptsize\raggedright $^{*}$Trata a falha de um nó regenerando a subárvore com o LLM.\par}
+\end{table}
+
+\section{Método}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+    font=\footnotesize,
+    box/.style={draw=black!70, fill=black!4, rounded corners=2pt, align=center, minimum height=0.86cm, minimum width=2.15cm, inner sep=2pt},
+    arr/.style={-{Stealth[length=1.8mm]}, semithick, draw=black!75}
+]
+    \node[box] (llm) {Planejador LLM\\(local ou nuvem)};
+    \node[box, right=0.9cm of llm] (val) {Validador\\(3 verificações)};
+    \node[box, right=0.9cm of val] (bt) {Executor da BT\\(\texttt{py\_trees})};
+    \node[box, below=0.62cm of bt] (sim) {Simulador\\(movimento 2D)};
+    \node[box, below=0.62cm of val] (per) {4 vistas, YOLO11n\\e profundidade};
+    \node[box, below=0.62cm of llm] (bb) {\emph{Blackboard}\\(estimativas)};
+    \draw[arr] ([yshift=0.42cm]llm.north) -- node[right]{instrução} (llm.north);
+    \draw[arr] (llm) -- node[above]{JSON} (val);
+    \draw[arr] (val) -- (bt);
+    \draw[arr] (val.north) -- node[right]{rejeita} ++(0,0.42cm);
+    \draw[arr] (bt) -- node[right]{movimento} (sim);
+    \draw[arr] (sim) -- (per);
+    \draw[arr] (per) -- (bb);
+    \draw[arr] (bb.north) -- ++(0,0.27cm) -| ([xshift=-0.7cm]bt.south);
+\end{tikzpicture}
+\caption{Visão geral. O LLM roda uma vez, antes do movimento; depois, a árvore lê o \emph{blackboard} a cada \emph{tick}. Um sensor geométrico ideal pode substituir as vistas renderizadas e o detector.}
+\label{fig:architecture}
+\end{figure}
+
+O LLM é chamado uma vez por missão (Fig.~\ref{fig:architecture}). Se o plano passa na validação, a árvore compilada roda em laço síncrono com a percepção; a latência de geração atrasa o início da missão, mas não a taxa de controle.
+
+\subsection{Padrão Reativo da Árvore}
+
+Um \emph{tick} parte da raiz e percorre a árvore em profundidade; cada nó devolve \texttt{SUCCESS}, \texttt{FAILURE} ou \texttt{RUNNING} \cite{colledanchise2018bt}. Todos os nós \texttt{Sequence} e \texttt{Selector} são sem memória (\texttt{py\_trees} \cite{pytrees}), de modo que cada condição é reavaliada a cada \emph{tick}. Cada subobjetivo associa uma condição $C_i$ à ação $A_i$ que a satisfaz:
+\begin{equation}
+\mathcal{T} = \text{Seq}\big(\text{Sel}(C_1, A_1),\, \dots,\, \text{Sel}(C_m, A_m)\big).
+\label{eq:bt_pattern}
+\end{equation}
+Se a estimativa do alvo desaparece durante a aproximação, a condição de detecção falha e a exploração recomeça, sem nova chamada ao LLM. O vocabulário tem cinco condições (\texttt{IsObjectDetected}, \texttt{IsNearObject}, \texttt{IsHoldingObject}, \texttt{IsObjectDelivered}, \texttt{IsAtBase}) e cinco ações (\texttt{ExploreEnvironment}, \texttt{MoveToObject}, \texttt{PickObject}, \texttt{ReturnToBase}, \texttt{DropObject}). Missões com dois objetos usam um $\text{Sel}(\texttt{IsObjectDelivered}, \mathcal{T}_k)$ por objeto, na ordem pedida.
+
+\subsection{Objetivos Declarados e Validação}
+\label{sec:validation}
+
+\begin{figure}[t]
+\footnotesize
+\setlength{\fboxsep}{4pt}
+\fbox{\begin{minipage}{0.94\columnwidth}
+\textbf{Instrução:} ``Vá buscar o celular e volte com ele para o ponto de partida.''\\[2pt]
+\textbf{Objetivos declarados:} mention = \emph{celular}, object = \texttt{cell phone}, deliver = \texttt{true}\\[2pt]
+\textbf{Árvore} (todos os alvos: \texttt{cell phone})\\
+Seq\\
+\hspace*{0.8em}Sel( IsObjectDelivered,\\
+\hspace*{1.6em}Seq( Sel( IsObjectDetected, ExploreEnvironment ),\\
+\hspace*{3.4em}Sel( IsNearObject, MoveToObject ),\\
+\hspace*{3.4em}Sel( IsHoldingObject, PickObject ),\\
+\hspace*{3.4em}Sel( IsAtBase, ReturnToBase ),\\
+\hspace*{3.4em}DropObject ) )
+\end{minipage}}
+\caption{Plano escrito pelo Qwen3 1,7B (nomes dos nós e sintaxe JSON omitidos).}
+\label{fig:plan}
+\end{figure}
+
+
+O modelo escreve primeiro a lista de objetivos e só depois a árvore (Fig.~\ref{fig:plan}). Cada objetivo tem três campos: \texttt{mention}, texto livre copiado da instrução; \texttt{object}, uma das 80 classes COCO que o detector conhece; e \texttt{deliver}, booleano. O operador pode, assim, ler como a instrução foi interpretada antes de o robô se mover. Um plano só é executado se passar em três verificações:
+\begin{enumerate}
+    \item \emph{Decodificação restrita.} O servidor local (Ollama \cite{ollama}) limita a geração ao JSON Schema recursivo exportado pelo Pydantic \cite{pydantic}.
+    \item \emph{Estrutura.} Nós compostos precisam de filhos; folhas não podem tê-los e devem citar uma primitiva conhecida e, quando se aplica, um alvo conhecido.
+    \item \emph{Coerência com os objetivos.} A sequência de folhas \texttt{PickObject} e \texttt{DropObject} deve coincidir com os objetivos declarados em objeto, ordem e entrega.
+\end{enumerate}
+A terceira verificação existe porque a primeira pode esconder erros. No desenvolvimento, um modelo encarregado de buscar uma \emph{mochila} escreveu \texttt{motorcycle} como alvo. As duas palavras começam com as mesmas letras, o que sugere que a gramática completou a palavra em português com a classe permitida mais próxima: a saída era válida e errada. Pedir antes a \texttt{mention} em texto livre separa a compreensão da tradução, e a verificação de coerência detecta árvores que se afastam do que foi declarado.
+
+\subsection{Percepção e Invalidação}
+
+No modo visual, quatro câmeras virtuais com campo de visão de $90^\circ$ cobrem o entorno do robô. Paredes e obstáculos vêm de lançamento de raios, e os objetos são figuras verticais de 0,5~m que os obstáculos podem ocultar. O YOLO11n pré-treinado roda sobre os quatro quadros de $640 \times 640$ com limiar de confiança 0,35. Um objeto só entra no \emph{blackboard} se a rede o detecta, na posição dada pela caixa e pela profundidade renderizada; detecções perdidas e falsas chegam, portanto, à árvore. O modo geométrico é um sensor ideal: informa todo objeto a até 4,2~m, mesmo atrás de obstáculos.
+
+Nos dois modos, o robô nunca é avisado de que um objeto se moveu. A estimativa só é descartada quando o robô está a menos de 1,5~m dela e o quadro atual não a confirma.
+
+\section{Configuração Experimental}
+\label{sec:setup}
+
+\begin{table}[t]
+\centering
+\caption{Tipos de Missão (Quatro Instruções Cada)}
+\label{tab:missions}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}p{1.45cm}p{6.9cm}@{}}
+\toprule
+\textbf{Tipo} & \textbf{Exemplo e dificuldade} \\
+\midrule
+Explícita & ``Localize a caneca (cup), pegue-a e leve de volta para a base'': o rótulo COCO é dado \\
+Paráfrase & ``Vá buscar o celular e volte com ele para o ponto de partida'': sem rótulo \\
+Implícita & ``Está chovendo lá fora; traga para a base algo que me proteja da chuva'': o alvo precisa ser inferido \\
+Negação & ``Recolha o guarda-chuva sem levá-lo para a base'': exclui um objeto ou a entrega \\
+Sequência & ``Antes de trazer a garrafa para a base, traga o guarda-chuva'': duas entregas, a ordem importa \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-A Tabela~\ref{tab:cenarios} resume os quatro cenários definidos em \texttt{config/scenarios.json}. As instruções foram redigidas em português e contêm o rótulo COCO do alvo entre parênteses (por exemplo, ``Encontre a garrafa (bottle) na sala, aproxime-se dela e faça a coleta''). A instrução de S2 informa a coordenada da base, e a de S4 pede explicitamente para ignorar a cadeira. A rejeição do distrator em S4 avalia, portanto, se o plano respeita uma exclusão declarada, e não a inferência implícita de prioridade. O protocolo quantitativo (\texttt{src/evaluate.py}) executou cinco repetições por cenário para três configurações, totalizando 20 execuções por abordagem e 60 simulações com limite de 180 passos cada, todas com o sensor geométrico. As execuções seguiram ordem fixa (abordagem, depois cenários S1 a S4, depois repetições 1 a 5), sem aleatorização. Como o simulador é determinístico, a variação entre repetições provém apenas da geração do plano pelo LLM (temperatura 0,1) e da disponibilidade da API. A linha de base estática (\texttt{static\_bt}) consiste em uma Árvore de Comportamento codificada manualmente para buscar, alcançar e coletar exclusivamente a classe \texttt{bottle}, sem retorno à base. Como apenas S1 e S3 têm \texttt{bottle} como alvo e dispensam o retorno, 50\% é a taxa máxima que essa linha de base pode atingir: ela mede a necessidade de adaptar a árvore à instrução, não a qualidade do controle reativo. Ela foi comparada ao planejador local (\texttt{ollama:qwen3:1.7b}, sob restrição JSON Schema) e ao remoto (\texttt{gemini:gemini-3.5-flash-lite}, camada gratuita do Google AI Studio).
+\textbf{Missões.} O benchmark tem 20 instruções em português, quatro de cada tipo da Tabela~\ref{tab:missions}, com oito classes de alvo. Cada instrução roda com três sementes. A semente define a amostragem do LLM e sorteia um novo cenário numa arena de $10 \times 10$~m: dois obstáculos, os alvos e um ou dois distratores, que incluem todo objeto excluído pela instrução. Todos os métodos recebem os mesmos cenários. Na condição \emph{deslocada}, o primeiro alvo salta uma vez, quando o robô chega a 2,5~m dele, para um ponto livre a mais de 4,3~m do robô, fora do alcance do sensor geométrico. O robô anda até 0,25~m por passo, e a missão para em 400 passos.
 
-\section{Resultados e Discussão}
-\label{sec:resultados}
+\textbf{O sucesso} é estrito: ao fim do plano, os objetos entregues, a ordem e o conteúdo da garra devem ser exatamente os pedidos. Entregar um objeto que só deveria ser coletado é falha.
 
-A Tabela~\ref{tab:resultados} consolida as métricas das 60 execuções, extraídas de \texttt{results/benchmark\_raw.csv}. Os desvios-padrão são amostrais ($n-1$), e os intervalos de confiança de 95\% das taxas de sucesso seguem o método de Wilson. A Fig.~\ref{fig:benchmark} mostra as taxas de sucesso e as latências individuais de geração da BT.
+\textbf{Métodos.} Os planejadores locais usam Ollama~0.40.16 com pesos de 4 bits (8 bits no \texttt{llama3.2}), temperatura 0,1 e modo de raciocínio desligado, salvo indicação.
+\begin{itemize}
+    \item \emph{BT} (proposto), com \texttt{qwen3} \cite{yang2025qwen3} de 0,6B, 1,7B e 4B, e dois modelos de outras famílias, \texttt{llama3.2:1b} \cite{grattafiori2024llama3} e \texttt{granite3.3:2b} \cite{granite2025}.
+    \item \emph{BT, nuvem}: \texttt{gemini-3.5-flash-lite} \cite{gemini35}, temperatura 0,1, raciocínio no nível mais baixo (\texttt{minimal}), modo JSON sem esquema e até cinco tentativas por requisição.
+    \item \emph{Linear}: os mesmos modelos de 1,7B e 4B escrevem os objetivos e uma lista de ações, com a mesma decodificação e validação. Um passo começa quando o anterior tem sucesso, e o plano para na primeira falha. O \emph{linear + replanejamento} (1,7B) chama o LLM de novo com o estado atual, até três vezes.
+    \item \emph{Ablações}: sem objetivos declarados (1,7B e 4B); e, só no modelo de 1,7B, saída livre, com o mesmo prompt e sem esquema na decodificação, e modo de raciocínio ligado.
+    \item \emph{Referências sem LLM}: BT escrita à mão por missão (limite superior) e árvore fixa que sempre coleta a garrafa (limite inferior).
+\end{itemize}
+BTs e planos lineares usam o mesmo código de ação; só a composição difere.
+
+\textbf{Protocolo.} Os prompts têm dois exemplos com objetos que não aparecem em nenhuma missão e foram ajustados apenas com dez instruções de desenvolvimento, antes do benchmark. A ordem de execução é aleatória dentro de cada modelo. Execuções da mesma instrução não são independentes; por isso, os intervalos de confiança (ICs) de 95\% vêm de um \emph{bootstrap} que reamostra as 20 instruções, e não as 60 execuções. Tudo rodou num notebook com GPU RTX~2060 (6~GB) na tomada; a potência e os clocks da GPU foram amostrados em cada chamada local. O servidor Ollama caiu em algumas chamadas ao \texttt{llama3.2}, que foram repetidas, e na maioria das chamadas ao \texttt{granite3.3}, que por isso rodou na CPU.
+
+\section{Resultados}
+
+\subsection{Qualidade do Planejamento (Q1)}
 
 \begin{table}[t]
 \centering
-\caption{Desempenho Quantitativo Agregado nos 4 Cenários (5 Repetições por Cenário, $N = 20$ por Abordagem). DP amostral; IC de 95\% de Wilson; passos calculados apenas sobre as missões concluídas ($n = 10$, 20 e 19).}
-\label{tab:resultados}
-\resizebox{\columnwidth}{!}{%
-\begin{tabular}{@{}lccccc@{}}
+\caption{Planejamento: Planos Corretos por Tipo de Missão (Exp, Par, Imp, Neg, Seq; 12 Cada) e Destino dos Demais}
+\label{tab:planning}
+\footnotesize
+\setlength{\tabcolsep}{2.4pt}
+\begin{tabular}{@{}lccccccccr@{}}
 \toprule
-\textbf{Abordagem} & \textbf{BT Válida} & \textbf{Sucesso (\%)} & \textbf{Passos} & \textbf{Latência} & \textbf{Latência} \\
- & \textbf{(estrutural)} & \textbf{[IC 95\%]} & \textbf{(Média$\pm$DP)} & \textbf{Média$\pm$DP (s)} & \textbf{Mediana (s)} \\
+\textbf{Planejador} & \textbf{E} & \textbf{P} & \textbf{I} & \textbf{N} & \textbf{S} & \textbf{Corretos} & \textbf{Rej.} & \textbf{Err.} & \textbf{Tempo} \\
 \midrule
-\texttt{static\_bt} & 20/20 & 50,0 [29,9; 70,1] & 51,5 $\pm$ 13,2 & -- & -- \\
-\texttt{qwen3:1.7b} & 20/20 & 100,0 [83,9; 100,0] & 62,0 $\pm$ 17,6 & 17,41 $\pm$ 13,82 & 5,82 \\
-\texttt{gemini-3.5-flash-lite} & 19/19$^{\dagger}$ & 95,0 [76,4; 99,1] & 62,2 $\pm$ 18,0 & 12,72 $\pm$ 13,44 & 7,80 \\
+BT, Qwen3 0,6B & 0 & 0 & 0 & 0 & 0 & 0/60 & 54 & 6 & 3,3 \\
+BT, Qwen3 1,7B & 8 & 9 & 4 & 6 & 7 & 34/60 & 13 & 13 & 7,0 \\
+BT, Qwen3 4B & 12 & 12 & 9 & 12 & 8 & 53/60 & 0 & 7 & 16,0 \\
+BT, Llama 3.2 1B & 0 & 0 & 0 & 0 & 0 & 0/60 & 60 & 0 & 3,0 \\
+BT, Granite 3.3 2B$^{a}$ & 1 & 1 & 0 & 1 & 2 & 5/20 & 12 & 3 & 52,9 \\
+BT, Gemini (nuvem) & 12 & 12 & 12 & 12 & 12 & 60/60 & 0 & 0 & 4,2 \\
+\midrule
+Linear, 1,7B & 3 & 12 & 3 & 3 & 6 & 27/60 & 24 & 9 & 1,0 \\
+Linear, 4B & 12 & 12 & 9 & 7 & 9 & 49/60 & 0 & 11 & 1,7 \\
+\midrule
+\multicolumn{10}{@{}l}{\emph{Ablações do planejador de BT}} \\
+Sem objetivos, 1,7B & 6 & 3 & 3 & 3 & 0 & 15/60 & 0 & 45 & 5,6 \\
+Sem objetivos, 4B & 12 & 12 & 6 & 9 & 8 & 47/60 & 0 & 13 & 11,9 \\
+Saída livre$^{b}$, 1,7B & 8 & 5 & 0 & 3 & 1 & 17/60 & 43 & 0 & 6,9 \\
+Raciocínio$^{a}$, 1,7B & 3 & 2 & 1 & 2 & 3 & 11/20 & 7 & 2 & 10,3 \\
 \bottomrule
-\end{tabular}%
-}
-\par\vspace{2pt}{\scriptsize\raggedright $^{\dagger}$Uma das 20 requisições não obteve resposta (\texttt{503 UNAVAILABLE}); as 19 respostas recebidas foram válidas.\par}
+\end{tabular}
+\par\vspace{2pt}{\scriptsize\raggedright Rej.: barrados pelo validador. Err.: aceitos, mas com objeto, ordem ou entrega errados. Tempo: mediana em segundos. $^{a}$Uma semente, 4 planos por tipo; Granite na CPU. $^{b}$Sem esquema na decodificação; mesmo validador depois.\par}
 \end{table}
 
+
+A Tabela~\ref{tab:planning} mostra o destino de cada plano. Na família Qwen3, o tamanho do modelo foi decisivo. O modelo de 0,6B e o \texttt{llama3.2:1b} não tiveram nenhum plano correto aceito; o validador barrou 114 dos seus 120 planos. O BTGenBot-2 \cite{izzo2026btgenbot2} relata 84,6\% de sucesso \emph{zero-shot} com um modelo de 1B ajustado; as tarefas e as métricas diferem, mas o contraste sugere que, nesse tamanho, é o ajuste fino que torna o modelo utilizável. O modelo de 1,7B acertou 34 de 60 planos (57\%, IC 37--77\%), e o de 4B, 53 (88\%, IC 73--100\%), com pouco mais que o dobro da latência. O tamanho não explica tudo: o \texttt{granite3.3:2b}, executado com uma semente, acertou 5 de 20 planos, contra 11 de 20 do Qwen3 de 1,7B, que é menor, com a mesma semente. Os erros se concentram onde o alvo precisa ser inferido: o modelo de 1,7B associou o \emph{aparelho} para fazer uma ligação a \texttt{remote} em todas as sementes. Seis dos sete erros do modelo de 4B vieram de duas instruções: ele escolheu \texttt{sports ball} como o objeto que corta papel e, em ``antes de trazer a garrafa, traga o guarda-chuva'', planejou só o guarda-chuva. O sétimo foi uma ordem invertida. O modelo em nuvem não errou; com 20 instruções, isso ainda admite falha em até 14\% das instruções, com 95\% de confiança. O modo de raciocínio não ajudou o modelo de 1,7B: 11 de 20 planos corretos, o mesmo número obtido com a mesma semente e o raciocínio desligado, com latência maior. As sementes mudaram pouco: com temperatura 0,1, 17 das 20 instruções tiveram o mesmo resultado nas três sementes do modelo de 1,7B; a amostra efetiva está, portanto, mais perto de 20 instruções que de 60 execuções.
+
+
+\subsection{O que a Validação Detecta (Q2)}
+
+Sem objetivos declarados, a decodificação restrita não rejeitou nenhum dos 60 planos do modelo de 1,7B, e 45 deles perseguiam a missão errada: \emph{garrafa} virou \texttt{giraffe}, e \emph{tesoura} virou \texttt{toothbrush}. Todos esses planos são bem formados. Declarar os objetivos antes elevou os planos corretos de 15 para 34 e reduziu de 45 para 13 os planos errados que chegam ao robô; a verificação de coerência rejeitou os outros 13. O ganho pareado em planos corretos é de 32 pontos percentuais (IC de 13 a 52). O modelo de 4B ganhou menos, de 47 para 53 planos corretos, e, com 20 instruções, essa diferença não é conclusiva (10 pontos, IC de $-7$ a 30). Nos dois tamanhos, os planos errados que restam são legíveis: como a árvore precisa coincidir com a declaração, um plano aceito só pode estar errado se os objetivos declarados estiverem errados, como em \emph{notebook} associado a \texttt{book}, e essa declaração pode ser lida em uma linha.
+
+A verificação tem um custo. Ela também descartou planos com passos certos e declaração errada: 3 das 13 árvores rejeitadas e 16 dos 24 planos lineares rejeitados. Com eles, o modelo de 1,7B escreveu os passos certos em 37 de 60 árvores e em 43 de 60 listas de ações; o de 4B, em 53 e 49. Não encontramos evidência de que árvores sejam mais difíceis ou mais fáceis de escrever que listas; a vantagem da árvore está na execução.
+
+A saída livre falha às claras. Sem o esquema na decodificação, 12 saídas não eram JSON válido e 26 usavam um alvo fora do vocabulário, muitas vezes a própria palavra em português. Com o mesmo validador aplicado depois, 17 planos foram aceitos, e os 17 estavam corretos. O esquema na decodificação, portanto, dobra o rendimento, de 17 para 34 planos corretos, mas deixa passar 13 errados. A melhor escolha depende do custo de uma ação errada em comparação com o de uma rejeição. Executadas sem nenhuma validação, as 28 árvores erradas que compilaram moveram o robô.
+
+\subsection{Execução com o Alvo Deslocado (Q3)}
+
+\begin{table}[t]
+\centering
+\caption{Sucesso na Missão (\%, $n=60$ por Célula) com o Alvo Fixo (Nom.) ou Deslocado (Desl.), e Colisões}
+\label{tab:execution}
+\footnotesize
+\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+ & \multicolumn{2}{c}{\textbf{Geométrico}} & \multicolumn{2}{c}{\textbf{YOLO11n}} & \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+\textbf{Método} & \textbf{Nom.} & \textbf{Desl.} & \textbf{Nom.} & \textbf{Desl.} & \textbf{Colisões} \\
+\midrule
+BT escrita à mão & 100 & 100 & 90 & 88 & 0 \\
+BT, Gemini & 100 & 100 & 90 & 88 & 0 \\
+BT, Qwen3 4B & 88 & 88 & 80 & 77 & 0 \\
+BT, Qwen3 1,7B & 57 & 57 & 52 & 48 & 0 \\
+Linear, 4B & 82 & 3 & 37 & 13 & 0 \\
+Linear + replan., 1,7B & 40 & 33 & 23 & 20 & 0 \\
+Linear, 1,7B & 40 & 2 & 15 & 5 & 0 \\
+BT, 1,7B, livre, sem validador & 33 & 33 & -- & -- & 0 \\
+BT, 1,7B, sem objetivos & 25 & 25 & -- & -- & 0 \\
+BT fixa & 10 & 10 & -- & -- & 0 \\
+\midrule
+\multicolumn{6}{@{}l}{\emph{Só execuções com plano inicial correto}} \\
+BT, 4B ($n=53$) & 100 & 100 & 91 & 87 & 0 \\
+Linear, 4B ($n=49$) & 100 & 4 & 45 & 16 & 0 \\
+BT, 1,7B ($n=34$) & 100 & 100 & 91 & 85 & 0 \\
+Linear + replan., 1,7B ($n=27$) & 89 & 74 & 52 & 44 & 0 \\
+Linear, 1,7B ($n=27$) & 89 & 4 & 33 & 11 & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
 \begin{figure}[t]
 \centering
-\includegraphics[width=\columnwidth]{figures/benchmark_pt.pdf}
-\caption{Comparação experimental entre a linha de base estática, o modelo local \texttt{qwen3:1.7b} via Ollama e o modelo remoto \texttt{gemini-3.5-flash-lite}: (a) taxa de sucesso com IC de 95\% de Wilson; (b) média $\pm$ desvio-padrão amostral e dispersão das 20 latências individuais de síntese da BT.}
-\label{fig:benchmark}
+\includegraphics[width=\columnwidth]{figures/execution_pt.pdf}
+\caption{Missão ``traga o guarda-chuva até a base'' com o YOLO11n na malha. (a) Vista frontal renderizada durante a aproximação. (b) Trajetórias de uma BT e de um plano linear com os mesmos objetivos. O plano linear para ($\times$) quando uma detecção se perde perto do alvo; a BT volta a procurar e conclui a entrega.}
+\label{fig:execution}
 \end{figure}
-
-\subsection{Generalização de Tarefa e Eficiência de Trajetória}
-
-A linha de base estática concluiu 50,0\% das missões (10/20 execuções), o máximo possível por construção: obteve êxito em S1 (39 passos) e S3 (64 passos), nos quais o objetivo coincidia com a classe fixa \texttt{bottle} sem exigência de entrega na base. Nos cenários S2 e S4, a impossibilidade de alterar o alvo perceptual para \texttt{cup} ou \texttt{cell phone} e a ausência dos nós \texttt{IsAtBase}, \texttt{ReturnToBase} e \texttt{DropObject} levaram o robô ao limite de 180 passos em todas as repetições. Esses limites não entram na métrica de passos da Tabela~\ref{tab:resultados}; nas missões concluídas, a linha de base usou exatamente o mesmo número de passos que os planejadores baseados em LLM.
-
-O planejador local \texttt{ollama:qwen3:1.7b} alcançou 100,0\% de validade sintático-estrutural (20/20 árvores aprovadas pelo esquema Pydantic) e 100,0\% de sucesso na execução simulada, com média de 62,0~$\pm$~17,6 passos e zero colisões nas 20 trajetórias. Em cada cenário, todas as árvores sintetizadas resultaram no mesmo número de ciclos de controle: 39 passos em S1, 58 passos em S2 (contornando a barreira vertical na ida e no retorno à base), 64 passos em S3 e 87 passos em S4 (ignorando, conforme a instrução, o objeto distrator \texttt{chair} em $(3,0;\,2,0)$ e contornando dois obstáculos até $(8,5;\,8,0)$).
-
-O modelo em nuvem \texttt{gemini-3.5-flash-lite} concluiu 95,0\% das missões (19/20 execuções). Todas as 19 respostas recebidas foram estruturalmente válidas e reproduziram exatamente a mesma contagem de passos do modelo local (39, 58, 64 e 87 passos, com zero colisões). A única falha ocorreu na quarta repetição do cenário S2, quando a API gratuita retornou erro de sobrecarga (\texttt{503 UNAVAILABLE}) nas cinco tentativas (48,23~s até o abortamento). O protocolo registrou esse caso como BT inválida e falha de missão (180 passos), mas trata-se de indisponibilidade do serviço, e não de erro estrutural do plano; por isso a Tabela~\ref{tab:resultados} reporta a validade sobre as respostas recebidas.
-
-\subsection{Reatividade sob Perturbação Dinâmica e Percepção Visual}
-\label{sec:reatividade}
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=\columnwidth]{figures/sim_s3_pt.png}
-\caption{Execução reativa no cenário S3 (\texttt{S3\_dynamic\_perturbation}): (a) no passo 34, o robô contorna o obstáculo central rumo à garrafa detectada em $(6,5;\,7,0)$; (b) no passo 35, o simulador desloca a garrafa para $(2,5;\,8,0)$ e remove a estimativa obsoleta; a BT retoma a busca e conclui a coleta no passo 64 sem nova chamada ao LLM.}
-\label{fig:sim_s3}
+\includegraphics[width=\columnwidth]{figures/success_pt.pdf}
+\caption{Sucesso na missão, com ICs de 95\% por \emph{bootstrap} sobre as 20 instruções.}
+\label{fig:success}
 \end{figure}
 
-O comportamento do sistema diante do deslocamento do alvo é ilustrado pelo cenário S3 na Fig.~\ref{fig:sim_s3}. Após detectar a garrafa inicialmente posicionada em $(6,5;\,7,0)$ e aproximar-se dela até o passo 34, a perturbação desloca o objeto para $(2,5;\,8,0)$ no passo 35. Nesse mesmo passo, o simulador remove \texttt{known\_objects["bottle"]} do \textit{blackboard} (\texttt{src/simulator.py}), ou seja, a invalidação é feita por um oráculo, e não pela regra de vizinhança de 1,5~m descrita na Seção~\ref{sec:percepcao}. No \textit{tick} seguinte, o nó \texttt{IsObjectDetected} retorna \texttt{FAILURE}, ativando o irmão \texttt{ExploreEnvironment} no primeiro \texttt{Selector} sem requisição adicional ao planejador LLM. Assim que o raio perceptual de $4,2$~m alcança a nova posição no quadrante superior esquerdo, \texttt{known\_objects["bottle"]} é atualizado, \texttt{IsObjectDetected} volta a retornar \texttt{SUCCESS} e o controle passa a \texttt{MoveToObject} e \texttt{PickObject}, encerrando a missão no passo 64. A linha de base estática também se recupera em S3, com os mesmos 64 passos. A recuperação decorre, portanto, do padrão reativo da Eq.~\eqref{eq:bt_pattern} combinado à invalidação da estimativa, comum às três abordagens, e não de uma propriedade específica das árvores geradas pelos LLMs. O desempenho com invalidação apenas pela regra de 1,5~m não foi avaliado.
+A Tabela~\ref{tab:execution} e a Fig.~\ref{fig:success} combinam planejamento e execução, e a Fig.~\ref{fig:execution} mostra uma missão. Com o sensor geométrico, toda árvore correta concluiu a missão nas duas condições, qualquer que fosse o modelo que a escreveu; o sucesso de uma BT, nesse caso, é a qualidade do seu plano. O deslocamento custou tempo (mediana de 91 passos, contra 52,5, nas árvores escritas à mão), mas nenhuma missão e nenhuma chamada ao LLM.
 
-Fora do benchmark, o script \path{src/diagnostics.py} executou o cenário S3 com inferência real do \texttt{yolo11n.pt} ($640 \times 640$ pixels) em cada quadro e gravação de vídeo, com o \texttt{qwen3:1.7b} carregado na mesma GPU (4,2~GB de VRAM em uso). Nos 64 quadros da missão, após um quadro de aquecimento descartado, a predição, incluindo pré e pós-processamento (NMS), levou $11,45 \pm 1,85$~ms (mediana de 10,87~ms; máximo de 20,70~ms). Nesse modo, porém, o YOLO só atribui o escore de confiança aos objetos já situados no raio de 4,2~m, sem decidir quais entram no \textit{blackboard}. O resultado indica que percepção e modelo generativo podem coexistir no mesmo hardware, mas não avalia a qualidade da detecção nem substitui uma avaliação do sucesso com detecção real.
+O plano linear depende de a cena ficar parada. Dos 27 planos lineares corretos, 24 tiveram sucesso com o alvo fixo e um com o alvo deslocado. O replanejamento recuperou 20 de 27, com cerca de uma chamada extra ao LLM por missão, de 1,0~s na mediana. Nos outros sete, o novo plano foi rejeitado ou também falhou.
 
-\subsection{Análise de Latência Local versus Nuvem e Limitações}
+Com o YOLO11n na malha, a diferença aparece mesmo sem nada se mover. As árvores escritas à mão tiveram sucesso em 90\% das execuções com o alvo fixo e em 88\% com o alvo deslocado, e as escritas pelo Gemini deram o mesmo resultado. Os planos lineares corretos caíram para 9 de 27 e 3 de 27, porque uma única detecção perdida perto do alvo encerra o plano, enquanto a árvore volta a explorar. Até três replanejamentos os elevaram para 14 e 12, com 1,5 e 1,7 chamada extra ao LLM por missão. As árvores do mesmo modelo de 1,7B, quando corretas, tiveram sucesso em 31 e 29 de 34 execuções, com uma única chamada.
 
-A dispersão do modelo local na Fig.~\ref{fig:benchmark}(b) é bimodal. As primeiras 9 execuções do benchmark (\texttt{S1}, repetições 1 a 5, e \texttt{S2}, repetições 1 a 4) tiveram latência de $32,22 \pm 2,22$~s. A partir da décima execução (\texttt{S2}, repetição 5, até \texttt{S4}, repetição 5, totalizando 11 execuções consecutivas), a latência foi de $5,29 \pm 0,31$~s, com mediana de $5,15$~s (mínimo de $4,98$~s). Atribuímos a queda, como hipótese, à transição do estado energético da GPU sob o teto de 35~W e à preparação inicial da gramática do esquema JSON no Ollama. Essas causas não foram medidas, pois o benchmark não registrou telemetria da GPU nem logs do Ollama, e as medições complementares, sob 85~W e com a GPU aquecida, não reproduzem aquela condição. Como as execuções seguiram ordem fixa, o efeito de aquecimento também não pode ser separado de um possível efeito dos cenários S1 e S2.
+O modelo de 4B repete o padrão. Todos os seus 49 planos lineares corretos tiveram sucesso com sensor ideal e alvo fixo, mas só 2 com o alvo deslocado; com o YOLO11n, foram 22 e 8, contra 48 e 46 das suas 53 árvores corretas. Planos melhores não compensam a execução em malha aberta. 
 
-O backend remoto \texttt{gemini-3.5-flash-lite} atingiu tempos mínimos inferiores ($1,50$~s) e média global menor ($12,72 \pm 13,44$~s; mediana de $7,80$~s, ou $7,15$~s considerando apenas as 19 execuções com resposta), mas cinco execuções ficaram entre $18,64$~s e $48,23$~s. A origem desses atrasos não foi instrumentada; limitação de taxa e carga do serviço gratuito são explicações plausíveis. Nas 11 execuções em regime estável, a latência local variou entre 4,98 e 5,92~s, sem depender de conectividade externa. Isso favorece o modelo local de 1,7B parâmetros em aplicações nas quais a previsibilidade do tempo de planejamento importa mais que a latência mínima.
+Contando também os erros de planejamento, a diferença pareada entre as BTs e os planos lineares do modelo de 1,7B, nas mesmas instruções e cenários com alvo deslocado, é de 55 pontos percentuais com o sensor geométrico (IC de 35 a 75) e de 43 com o YOLO11n (IC de 25 a 63). Contra os planos lineares com replanejamento, é de 23 pontos com o sensor geométrico, o que não é conclusivo (IC de $-3$ a 50), e de 28 com o YOLO11n (IC de 7 a 50). No modelo de 4B, a diferença entre árvores e planos lineares com o YOLO11n é de 63 pontos (IC de 45 a 80).
 
-Quatro limitações delimitam o escopo dos resultados reportados. Primeiro, o simulador emprega cinemática planar 2D sem dinâmica de contato na preensão nem oclusão visual tridimensional parcial entre obstáculos e objetos, e o benchmark usou o sensor geométrico, não a detecção YOLO. Segundo, no modo híbrido a presença dos objetos vem do raio sensorial simulado, e o YOLO fornece apenas o escore de classe; resta acoplar a detecção a uma estimativa de profundidade via câmera RGB-D física em experimentos reais. Terceiro, o vocabulário de controle é restrito a nove primitivas pré-definidas; instruções que exijam habilidades motoras fora desse conjunto são rejeitadas pelo validador Pydantic em vez de sintetizadas dinamicamente. Quarto, com cinco repetições por cenário, simulador determinístico, ordem fixa de execução e instruções que nomeiam o rótulo do alvo, os resultados descrevem o comportamento nesses quatro cenários e não sustentam generalização estatística para outras tarefas ou instruções.
+Com o YOLO11n, toda falha de uma árvore correta foi por limite de passos (13 nas escritas à mão), nunca por objeto errado. Nenhum método colidiu, como esperado, pois todos usam o mesmo desvio de obstáculos; as colisões, portanto, não distinguem os métodos.
 
-\section{Conclusão e Trabalhos Futuros}
+\begin{table}[t]
+\centering
+\caption{Taxa de Detecção (\%) do YOLO11n para Objetos Visíveis, por Distância}
+\label{tab:detection}
+\footnotesize
+\setlength{\tabcolsep}{2pt}
+\begin{tabular}{@{}lccccccccc@{}}
+\toprule
+\textbf{Faixa} & relóg. & cad. & caneca & note. & garr. & g.-ch. & tes. & celular & vaso \\
+\midrule
+$\leq 1{,}5$~m & 99 & 98 & 50 & 100 & 54 & 30 & 99 & 60 & 84 \\
+1,5--3,0~m & 100 & 100 & 91 & 99 & 78 & 79 & 73 & 55 & 46 \\
+3,0--4,2~m & 99 & 88 & 63 & 38 & 64 & 90 & 12 & 4 & 6 \\
+\bottomrule
+\end{tabular}
+\end{table}
 
-Este trabalho apresentou uma arquitetura interpretável para controle de robôs móveis que traduz instruções em linguagem natural em Árvores de Comportamento validadas por esquemas recursivos Pydantic e realimentadas por percepção. Quanto à Q1, entre os modelos Qwen3 testados, o de 1,7 bilhão de parâmetros (\texttt{qwen3:1.7b}) foi o menor a concluir as quatro missões nos ensaios preliminares sem ajuste fino, guiado por um exemplo \textit{few-shot} disjunto e restrição JSON Schema em GPU local de 6~GB. No benchmark, esse modelo gerou 20/20 árvores válidas e concluiu todas as missões. O modelo em nuvem (\texttt{gemini-3.5-flash-lite}) gerou árvores igualmente válidas e com as mesmas trajetórias, perdendo uma missão por indisponibilidade da API. A linha de base estática, limitada por construção a um único alvo, concluiu 50,0\% das missões, o que mostra o ganho de adaptar a árvore à instrução. Quanto à Q2, o padrão condição--ação sem memória recuperou o alvo deslocado em S3 sem nova consulta ao LLM, inclusive na linha de base, mas com a estimativa obsoleta removida pelo simulador e com o sensor geométrico. A latência local média foi de $17,41 \pm 13,82$~s, estabilizando-se em $5,29 \pm 0,31$~s após as nove primeiras execuções; em execução separada, a predição da rede YOLO11n levou $11,45 \pm 1,85$~ms por quadro, incluindo pré e pós-processamento, com o modelo de linguagem residente na mesma GPU.
 
-Como trabalhos futuros, prevê-se repetir o benchmark com detecção YOLO e com invalidação apenas pela regra de vizinhança. Prevê-se também migrar os quatro módulos para nós ROS~2 com \texttt{py\_trees\_ros}, Nav2 e câmera RGB-D em plataforma diferencial física, e investigar o reparo local de subárvores quando uma pré-condição física permanece insatisfeita após um tempo limite.
+A Tabela~\ref{tab:detection} explica essas falhas. O YOLO11n detectou 67\% dos objetos visíveis no total, de 34\% no vaso a mais de 99\% no relógio. Em várias classes, a taxa volta a cair perto do objeto, até 30\% no guarda-chuva, de modo que um robô que já chegou pode perder o alvo que vai coletar. As taxas são por passo de controle, e um robô parado perto de um objeto pesa mais nelas. A rede também informou uma classe ausente da sala 7,8 vezes a cada 100 passos.
 
-\section*{Agradecimentos e Declaração de Uso de IA}
+\subsection{Latência e Serviço em Nuvem}
 
-Os autores agradecem ao PPGESP do IFBA, Campus Vitória da Conquista. Assistentes baseados em LLMs (Google Gemini/Antigravity no VS Code e Claude Code, da Anthropic) apoiaram a refatoração e a depuração dos scripts, a geração dos gráficos a partir dos CSVs, a revisão do texto e a conferência das referências; os modelos \texttt{qwen3:1.7b} e \texttt{gemini-3.5-flash-lite} foram objetos de avaliação. Os autores inspecionaram e validaram todos os experimentos, resultados, referências e o texto final, e assumem total responsabilidade pelo conteúdo.
+Em regime estável, com o modelo de 1,7B residente na memória da GPU, um plano para um objeto levou 5,4~s na mediana (30 chamadas, de 3,3 a 13,6~s). A partida a frio elevou a mediana para 8,8~s (10 chamadas): 2,1~s para carregar os pesos e 0,7~s para processar o prompt, que as chamadas seguintes reaproveitam do cache. A geração responde por 99\% do tempo a quente, a uma taxa estável de 109~$\pm$~2 tokens/s; a latência acompanha, portanto, o tamanho da resposta. A GPU ficou no estado de alto desempenho em todas as chamadas a quente. Com o LLM residente na mesma GPU, o YOLO11n processou as quatro vistas em 17,7~ms na mediana (percentis 5 e 95: 16,8 e 20,5~ms).
 
-% \IEEEtriggeratref{N} % desnecessário: as referências cabem inteiras na coluna direita da última página
-\begin{thebibliography}{17}
+No modelo em nuvem, qualidade do plano e disponibilidade são grandezas distintas. As 60 requisições acabaram respondidas, com planos corretos, mas 18 precisaram de duas a cinco tentativas por erros transitórios do nível gratuito. A latência mediana foi de 2,8~s nas requisições atendidas de imediato e de 4,2~s no total, com máximo de 37,7~s.
+
+Passar o esquema recursivo a esse serviço não funcionou. Com o SDK \texttt{google-genai}~3.11.1, testamos três formas de declarar o esquema, com 20 instruções cada, e nenhuma das 60 respostas era uma árvore válida. Eram JSON bem formado, mas com os campos \texttt{children} ausentes, vazios ou sem tipo a partir da profundidade 1 (43 respostas) ou 2 (17 respostas), contada a raiz como 0. Pedir JSON sem esquema e validar localmente deu 60 planos válidos em 60 requisições.
+
+\section{Limitações}
+
+O robô é um ponto que se move em duas dimensões, sem erro de localização, dinâmica de motores ou falha de preensão, e nada foi executado em robô físico. Os objetos renderizados são figuras planas numa sala simples, e a profundidade é exata; as taxas de detecção dizem pouco sobre câmeras reais e só garantem que detecções perdidas e falsas chegam à árvore. As 20 instruções estão em um único idioma e foram redigidas com um assistente de IA, não coletadas de usuários; os ICs refletem esse tamanho. Os modelos locais rodaram em um só servidor. A verificação de coerência cobre coleta, entrega e ordem, mas não o resto da árvore, e não detecta um objetivo declarado errado. O executor linear não tenta de novo dentro de uma ação; um plano linear com novas tentativas locais ficaria entre as duas composições comparadas aqui. Todas as árvores seguem o padrão único de~\eqref{eq:bt_pattern}, ensinado no prompt; não testamos missões que exijam outra estrutura nem variações do prompt. Não medimos se operadores percebem uma declaração errada. O modelo em nuvem pode mudar sem aviso, de modo que seus resultados valem só para a data de acesso.
+
+\section{Conclusão}
+
+Para as três questões, a evidência é a seguinte. (Q1) Sem ajuste fino, os modelos de 0,6B e 1B não tiveram planos corretos aceitos; o Qwen3 acertou 57\% dos planos com 1,7B e 88\% com 4B, e as instruções implícitas e com ordem são os pontos fracos. (Q2) A decodificação restrita garante a forma, não o sentido, e pode esconder erros que a saída livre exporia. Declarar os objetivos antes da árvore mais que dobrou os planos corretos do modelo de 1,7B e reduziu de 75\% para 22\% os planos errados que chegam ao robô; com 4B, o ganho foi menor e não conclusivo. (Q3) A robustez a mudanças veio da árvore: com planos corretos e sensor ideal, as BTs sempre se recuperaram do deslocamento do alvo; com um detector real, tiveram quase o dobro do sucesso dos planos lineares com replanejamento, com menos chamadas ao LLM.
+
+Na prática, um modelo de 4B com objetivos declarados é utilizável numa GPU de 6~GB, desde que uma pessoa leia a linha de objetivos antes de o robô se mover. Os próximos passos são um robô físico, detecção confirmada em vários quadros perto do alvo e uma verificação dos objetivos declarados contra a instrução.
+
+\section*{Agradecimentos}
+
+Os autores agradecem ao PPGESP do IFBA, Campus Vitória da Conquista. Este trabalho usou IA generativa. O Claude Code, da Anthropic, reescreveu o código do simulador, do planejador e da avaliação descrito nas Seções~III e~IV, redigiu as 20 instruções do benchmark, executou o benchmark, gerou as Figs.~\ref{fig:execution} e~\ref{fig:success} a partir dos registros e redigiu e editou o texto de todas as seções, sob a direção dos autores; o Google Gemini/Antigravity ajudou na primeira versão do código. Os modelos Qwen3, Llama, Granite e Gemini citados na Seção~\ref{sec:setup} são o objeto de estudo. Os autores respondem pelo conteúdo.
+
+
+\begin{thebibliography}{20}
 
 \bibitem{ahn2022saycan}
-M.~Ahn \emph{et~al.}, ``Do as I can, not as I say: Grounding language in robotic affordances,'' in \emph{Proc. Conf. Robot Learn. (CoRL)}, Auckland, New Zealand, 2022, arXiv:2204.01691.
+M.~Ahn \emph{et~al.}, ``Do as I can, not as I say: Grounding language in robotic affordances,'' in \emph{Proc. Conf. Robot Learn. (CoRL)}, 2022, arXiv:2204.01691.
 
 \bibitem{liang2023code}
-J.~Liang, W.~Huang, F.~Xia, P.~Xu, K.~Hausman, B.~Ichter, P.~Florence, and A.~Zeng, ``Code as policies: Language model programs for embodied control,'' in \emph{Proc. IEEE Int. Conf. Robot. Autom. (ICRA)}, London, U.K., 2023, pp. 9493--9500.
+J.~Liang \emph{et~al.}, ``Code as policies: Language model programs for embodied control,'' in \emph{Proc. IEEE Int. Conf. Robot. Autom. (ICRA)}, 2023, pp. 9493--9500.
 
 \bibitem{colledanchise2018bt}
 M.~Colledanchise and P.~{\"O}gren, \emph{Behavior Trees in Robotics and AI: An Introduction}. Boca Raton, FL, USA: CRC Press, 2018.
@@ -280,19 +364,31 @@ M.~Colledanchise and P.~{\"O}gren, \emph{Behavior Trees in Robotics and AI: An I
 M.~Iovino, E.~Scukins, J.~Styrud, P.~{\"O}gren, and C.~Smith, ``A survey of Behavior Trees in robotics and AI,'' \emph{Robot. Auton. Syst.}, vol.~154, p. 104096, 2022.
 
 \bibitem{chekam2025interpretable}
-I.~M. Chekam, I.~Pastor-Martinez, A.~Tourani, J.~A. Mill{\'a}n-Romera, L.~Ribeiro, P.~M. Bastos~Soares, H.~Voos, and J.~L. Sanchez-Lopez, ``Interpretable robot control via structured behavior trees and large language models,'' \emph{IEEE Access}, vol.~13, pp. 200905--200916, 2025.
+I.~M. Chekam \emph{et~al.}, ``Interpretable robot control via structured behavior trees and large language models,'' \emph{IEEE Access}, vol.~13, pp. 200905--200916, 2025, doi: 10.1109/ACCESS.2025.3635471.
 
-\bibitem{redmon2016yolo}
-J.~Redmon, S.~Divvala, R.~Girshick, and A.~Farhadi, ``You only look once: Unified, real-time object detection,'' in \emph{Proc. IEEE Conf. Comput. Vis. Pattern Recognit. (CVPR)}, Las Vegas, NV, USA, 2016, pp. 779--788.
+\bibitem{izzo2024btgenbot}
+R.~A. Izzo, G.~Bardaro, and M.~Matteucci, ``BTGenBot: Behavior tree generation for robotic tasks with lightweight LLMs,'' in \emph{Proc. IEEE/RSJ Int. Conf. Intell. Robots Syst. (IROS)}, 2024, pp. 9684--9690.
+
+\bibitem{izzo2026btgenbot2}
+R.~A. Izzo, G.~Bardaro, and M.~Matteucci, ``BTGenBot-2: Efficient behavior tree generation with small language models,'' in \emph{Proc. Int. Joint Conf. Neural Netw. (IJCNN)}, 2026, pp. 1--8, doi: 10.1109/IJCNN69854.2026.11728453.
 
 \bibitem{jocher2024yolo11}
 G.~Jocher and J.~Qiu, ``Ultralytics YOLO11,'' version 11.0.0, 2024. [Online]. Available: \url{https://github.com/ultralytics/ultralytics}
 
-\bibitem{macenski2022ros2}
-S.~Macenski, T.~Foote, B.~Gerkey, C.~Lalancette, and W.~Woodall, ``Robot Operating System 2: Design, architecture, and uses in the wild,'' \emph{Sci. Robot.}, vol.~7, no.~66, p. eabm6074, 2022.
+\bibitem{lykov2023llmbrain}
+A.~Lykov and D.~Tsetserukou, ``LLM-BRAIn: AI-driven fast generation of robot behaviour tree based on large language model,'' \emph{arXiv preprint arXiv:2305.19352}, 2023.
 
-\bibitem{pydantic}
-S.~Colvin \emph{et~al.}, ``Pydantic Validation,'' version 2.14.4, 2026. [Online]. Available: \url{https://github.com/pydantic/pydantic}
+\bibitem{cao2023btllm}
+Y.~Cao and C.~S.~G. Lee, ``Robot behavior-tree-based task generation with large language models,'' in \emph{Proc. AAAI Spring Symp. (AAAI-MAKE)}, 2023, CEUR Workshop Proc., vol.~3433.
+
+\bibitem{zhou2024llmbt}
+H.~Zhou, Y.~Lin, L.~Yan, J.~Zhu, and H.~Min, ``LLM-BT: Performing robotic adaptive tasks based on large language models and behavior trees,'' in \emph{Proc. IEEE Int. Conf. Robot. Autom. (ICRA)}, 2024, pp. 16655--16661.
+
+\bibitem{ao2025planner}
+J.~Ao, F.~Wu, Y.~Wu, A.~Swikir, and S.~Haddadin, ``LLM-as-BT-Planner: Leveraging LLMs for behavior tree generation in robot task planning,'' in \emph{Proc. IEEE Int. Conf. Robot. Autom. (ICRA)}, 2025, pp. 1233--1239.
+
+\bibitem{tam2024speak}
+Z.~R. Tam, C.-K. Wu, Y.-L. Tsai, C.-Y. Lin, H.-y. Lee, and Y.-N. Chen, ``Let me speak freely? A study on the impact of format restrictions on large language model performance,'' in \emph{Proc. Conf. Empir. Methods Nat. Lang. Process. (EMNLP): Industry Track}, 2024, pp. 1218--1236.
 
 \bibitem{pytrees}
 D.~Stonier, N.~Usmani, and M.~Staniaszek, ``py\_trees,'' version 2.6.0, 2026. [Online]. Available: \url{https://github.com/splintered-reality/py_trees}
@@ -300,23 +396,20 @@ D.~Stonier, N.~Usmani, and M.~Staniaszek, ``py\_trees,'' version 2.6.0, 2026. [O
 \bibitem{ollama}
 ``Ollama,'' version 0.40.16, 2026. [Online]. Available: \url{https://ollama.com}
 
-\bibitem{gemini35}
-Google, ``Gemini 3.5 Flash-Lite,'' Gemini API documentation. Accessed: Dec.~18, 2026. [Online]. Available: \url{https://aistudio.google.com/docs/models/gemini-3.5-flash-lite}
-
-\bibitem{lykov2023llmbrain}
-A.~Lykov and D.~Tsetserukou, ``LLM-BRAIn: AI-driven fast generation of robot behaviour tree based on large language model,'' \emph{arXiv preprint arXiv:2305.19352}, 2023.
-
-\bibitem{cao2023btllm}
-Y.~Cao and C.~S.~G. Lee, ``Robot behavior-tree-based task generation with large language models,'' in \emph{Proc. AAAI Spring Symp. (AAAI-MAKE)}, San Francisco, CA, USA, 2023, CEUR Workshop Proc., vol.~3433.
-
-\bibitem{izzo2024btgenbot}
-R.~A. Izzo, G.~Bardaro, and M.~Matteucci, ``BTGenBot: Behavior tree generation for robotic tasks with lightweight LLMs,'' in \emph{Proc. IEEE/RSJ Int. Conf. Intell. Robots Syst. (IROS)}, Abu Dhabi, UAE, 2024, pp. 9684--9690.
+\bibitem{pydantic}
+S.~Colvin \emph{et~al.}, ``Pydantic Validation,'' version 2.14.4, 2026. [Online]. Available: \url{https://github.com/pydantic/pydantic}
 
 \bibitem{yang2025qwen3}
 A.~Yang \emph{et~al.}, ``Qwen3 technical report,'' \emph{arXiv preprint arXiv:2505.09388}, 2025.
 
-\bibitem{macenski2020nav2}
-S.~Macenski, F.~Mart{\'\i}n, R.~White, and J.~Gin{\'e}s~Clavero, ``The Marathon~2: A navigation system,'' in \emph{Proc. IEEE/RSJ Int. Conf. Intell. Robots Syst. (IROS)}, Las Vegas, NV, USA, 2020, pp. 2718--2725.
+\bibitem{grattafiori2024llama3}
+A.~Grattafiori \emph{et~al.}, ``The Llama 3 herd of models,'' \emph{arXiv preprint arXiv:2407.21783}, 2024.
+
+\bibitem{granite2025}
+IBM Granite Team, ``Granite-3.3-2B-Instruct,'' model card, Apr. 2025. [Online]. Available: \url{https://huggingface.co/ibm-granite/granite-3.3-2b-instruct}
+
+\bibitem{gemini35}
+Google, ``Gemini 3.5 Flash-Lite,'' Gemini API documentation. Accessed: Dec.~23, 2026. [Online]. Available: \url{https://aistudio.google.com/docs/models/gemini-3.5-flash-lite}
 
 \end{thebibliography}
 

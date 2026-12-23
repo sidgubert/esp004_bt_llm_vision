@@ -1,0 +1,83 @@
+label,dist_max_m,visible,detected
+_false_labels,0.0,42504,3326
+bottle,0.5,32,0
+bottle,1.0,686,263
+bottle,1.5,401,340
+bottle,2.0,371,231
+bottle,2.5,453,384
+bottle,3.0,548,451
+bottle,3.5,431,354
+bottle,4.0,448,261
+bottle,4.5,187,66
+cell phone,0.5,24,0
+cell phone,1.0,144,134
+cell phone,1.5,925,527
+cell phone,2.0,387,365
+cell phone,2.5,465,332
+cell phone,3.0,608,109
+cell phone,3.5,588,16
+cell phone,4.0,600,28
+cell phone,4.5,225,8
+chair,0.5,45,30
+chair,1.0,303,303
+chair,1.5,442,442
+chair,2.0,573,573
+chair,2.5,1255,1253
+chair,3.0,1590,1586
+chair,3.5,1022,990
+chair,4.0,810,677
+chair,4.5,240,160
+clock,0.5,34,23
+clock,1.0,200,200
+clock,1.5,555,555
+clock,2.0,1328,1328
+clock,2.5,803,803
+clock,3.0,928,928
+clock,3.5,834,834
+clock,4.0,720,714
+clock,4.5,375,364
+cup,0.5,39,0
+cup,1.0,859,632
+cup,1.5,1512,584
+cup,2.0,1633,1489
+cup,2.5,1339,1242
+cup,3.0,1312,1160
+cup,3.5,1239,1060
+cup,4.0,1249,695
+cup,4.5,569,180
+laptop,0.5,40,38
+laptop,1.0,462,462
+laptop,1.5,853,853
+laptop,2.0,1107,1107
+laptop,2.5,918,902
+laptop,3.0,952,941
+laptop,3.5,1451,866
+laptop,4.0,1723,510
+laptop,4.5,618,49
+scissors,0.5,15,15
+scissors,1.0,207,207
+scissors,1.5,412,404
+scissors,2.0,826,727
+scissors,2.5,889,660
+scissors,3.0,695,371
+scissors,3.5,844,154
+scissors,4.0,548,32
+scissors,4.5,214,4
+umbrella,0.5,9,9
+umbrella,1.0,239,151
+umbrella,1.5,3209,891
+umbrella,2.0,2642,1990
+umbrella,2.5,423,381
+umbrella,3.0,456,428
+umbrella,3.5,588,537
+umbrella,4.0,467,428
+umbrella,4.5,218,179
+vase,0.5,48,6
+vase,1.0,296,189
+vase,1.5,631,623
+vase,2.0,795,698
+vase,2.5,1048,526
+vase,3.0,902,51
+vase,3.5,1555,136
+vase,4.0,1064,32
+vase,4.5,262,0

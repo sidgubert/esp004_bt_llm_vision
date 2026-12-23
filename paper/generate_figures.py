@@ -1,206 +1,145 @@
 """
-Gera figuras em Português e Inglês para o artigo IEEE (CROS 2027) a partir dos
-dados reais em results/benchmark_raw.csv e results/benchmark_summary.csv, além
-de instantâneos da trajetória reativa no cenário S3_dynamic_perturbation.
+Figuras do artigo (PT e EN), a partir de results/ e do simulador:
+  python -m paper.generate_figures
+Tamanhos em polegadas reais da coluna IEEE (3,5 pol), para a fonte sair com 8 pt no papel.
 """
 from __future__ import annotations
-import json
-import os
-import cv2
+import math
+
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from matplotlib.patches import Circle, Rectangle
 
-from src.llm_planner import create_planner
+from src.baseline import hand_written_bt
+from src.bt_builder import BTExecutor, LinearExecutor, Status
+from src.evaluate import RESULTS
+from src.missions import load_missions, make_scenario
 from src.perception import VisualPerception
+from src.render import render_view
+from src.schema import LinearPlan
 from src.simulator import MobileRobotSimulator
-from src.bt_builder import compile_behavior_tree
+
+INK, MUTED, GRID = "#191919", "#666666", "#e3e3e3"
+BLUE, ORANGE = "#257de0", "#f47230"
+plt.rcParams.update({
+    "font.family": "serif", "font.serif": ["Liberation Serif", "DejaVu Serif"], "font.size": 8,
+    "axes.titlesize": 8, "axes.labelsize": 8, "xtick.labelsize": 8, "ytick.labelsize": 8, "legend.fontsize": 8,
+    "text.color": INK, "axes.labelcolor": INK, "xtick.color": MUTED, "ytick.color": INK, "axes.edgecolor": MUTED,
+    "axes.linewidth": 0.6, "pdf.fonttype": 42, "mathtext.fontset": "stix"})
+
+MISSION, SEED = "P2", 1
+METHODS = ["hand_bt", "bt_gemini", "bt_4b", "bt_1.7b", "linear_4b", "linear_replan", "linear_1.7b"]
+TXT = {
+    "en": {"cam": "(a) Front camera, YOLO11n boxes", "map": "(b) Target displaced on approach", "bt": "BT", "lin": "Linear plan",
+           "old": "old", "new": "new", "base": "base", "nominal": "Nominal", "perturbed": "Target displaced",
+           "x": "Mission success (%)", "geo": "(a) Geometric sensor", "yolo": "(b) YOLO11n",
+           "names": {"hand_bt": "Hand-written BT", "bt_gemini": "BT, Gemini", "bt_4b": "BT, Qwen3 4B",
+                     "bt_1.7b": "BT, Qwen3 1.7B", "linear_4b": "Linear, 4B", "linear_replan": "Linear + replan, 1.7B", "linear_1.7b": "Linear, 1.7B"}},
+    "pt": {"cam": "(a) Câmera frontal, YOLO11n", "map": "(b) Alvo deslocado na aproximação", "bt": "BT", "lin": "Plano linear",
+           "old": "antes", "new": "depois", "base": "base", "nominal": "Nominal", "perturbed": "Alvo deslocado",
+           "x": "Sucesso na missão (%)", "geo": "(a) Sensor geométrico", "yolo": "(b) YOLO11n",
+           "names": {"hand_bt": "BT manual", "bt_gemini": "BT, Gemini", "bt_4b": "BT, Qwen3 4B",
+                     "bt_1.7b": "BT, Qwen3 1,7B", "linear_4b": "Linear, 4B", "linear_replan": "Linear + replan., 1,7B", "linear_1.7b": "Linear, 1,7B"}},
+}
 
 
-def print_detailed_stats(raw_df: pd.DataFrame) -> None:
-    print("=== ESTATÍSTICAS DETALHADAS PARA O ARTIGO ===")
-    for method, grp in raw_df.groupby("method"):
-        lats = grp["plan_latency_ms"].values
-        print(
-            f"{method}: valid={grp['valid_bt'].mean()*100:.1f}%, "
-            f"succ={grp['success'].mean()*100:.1f}%, "
-            f"steps={grp['steps'].mean():.1f}±{grp['steps'].std(ddof=1):.1f}, "
-            f"lat_mean={lats.mean():.1f}±{lats.std(ddof=1):.1f} ms, "
-            f"lat_median={np.median(lats):.1f} ms, min={lats.min():.1f}, max={lats.max():.1f}, "
-            f"collisions_total={grp['collisions'].sum()}"
-        )
-    ollama_df = raw_df[raw_df["method"] == "ollama:qwen3:1.7b"].reset_index(drop=True)
-    cold = ollama_df.iloc[:9]["plan_latency_ms"]
-    warm = ollama_df.iloc[9:]["plan_latency_ms"]
-    print(f"Ollama runs 1-9 (transição GPU): {cold.mean():.1f} ± {cold.std(ddof=1):.1f} ms")
-    print(f"Ollama runs 10-20 (regime permanente): {warm.mean():.1f} ± {warm.std(ddof=1):.1f} ms (mediana {np.median(warm):.1f} ms)")
-
-    gem_df = raw_df[(raw_df["method"] == "gemini:gemini-3.5-flash-lite") & (raw_df["valid_bt"] == 1)]
-    print(f"Gemini runs válidas (19/20): lat_mean={gem_df['plan_latency_ms'].mean():.1f} ms, mediana={np.median(gem_df['plan_latency_ms']):.1f} ms")
-
-
-def make_benchmark_figure(raw_df: pd.DataFrame, summary_df: pd.DataFrame, lang: str, out_path: str) -> None:
-    order = ["static_bt", "ollama:qwen3:1.7b", "gemini:gemini-3.5-flash-lite"]
-    if lang == "pt":
-        labels = ["Baseline\nEstática", "Ollama Local\n(Qwen3-1.7B)", "Gemini Nuvem\n(3.5 Flash-Lite)"]
-        ylabel_left = "Taxa de Sucesso (%)"
-        title_left = "(a) Taxa de Sucesso na Missão (20 execuções)"
-        ylabel_right = "Latência de Planejamento (s)"
-        title_right = "(b) Latência de Geração da BT"
-        legend_runs = "Execuções individuais"
-    else:
-        labels = ["Static\nBaseline", "Local Ollama\n(Qwen3-1.7B)", "Cloud Gemini\n(3.5 Flash-Lite)"]
-        ylabel_left = "Mission Success Rate (%)"
-        title_left = "(a) Mission Success Rate (20 runs)"
-        ylabel_right = "Planning Latency (s)"
-        title_right = "(b) BT Generation Latency"
-        legend_runs = "Individual runs"
-
-    sub = summary_df.set_index("method").loc[order].reset_index()
-
-    plt.rcParams.update({"font.size": 9, "axes.titlesize": 9.5, "axes.labelsize": 9})
-    fig, axes = plt.subplots(1, 2, figsize=(7.1, 2.75))
-    colors = ["#7f8c8d", "#1f77b4", "#2ca02c"]
-    x = np.arange(len(order))
-
-    # Painel (a): Taxa de sucesso
-    # IC de 95% de Wilson para a proporção de sucesso (n = 20 por abordagem)
-    z = 1.96
-    ci_lo, ci_hi = [], []
-    for m in order:
-        s = raw_df[raw_df["method"] == m]["success"]
-        k, n = int(s.sum()), len(s)
-        ph = k / n
-        d = 1 + z * z / n
-        c = (ph + z * z / (2 * n)) / d
-        h = z * np.sqrt(ph * (1 - ph) / n + z * z / (4 * n * n)) / d
-        ci_lo.append(100 * (ph - (c - h)))
-        ci_hi.append(100 * ((c + h) - ph))
-    bars = axes[0].bar(
-        x, sub["success_rate_pct"], width=0.55, color=colors, edgecolor="#2c3e50", linewidth=0.7,
-        yerr=np.vstack([ci_lo, ci_hi]), capsize=4, error_kw={"elinewidth": 1.0},
-    )
-    axes[0].set_xticks(x)
-    axes[0].set_xticklabels(labels, fontsize=8.5)
-    axes[0].set_ylim(0, 115)
-    axes[0].set_ylabel(ylabel_left)
-    axes[0].set_title(title_left)
-    axes[0].grid(axis="y", linestyle="--", alpha=0.45)
-    for bar, val in zip(bars, sub["success_rate_pct"]):
-        txt = f"{val:.1f}%".replace(".", ",") if lang == "pt" else f"{val:.1f}%"
-        axes[0].text(
-            bar.get_x() + bar.get_width() / 2.0,
-            val / 2.0,
-            txt,
-            ha="center",
-            va="center",
-            fontsize=8.5,
-            fontweight="bold",
-            color="white",
-        )
-
-    # Painel (b): Latência em segundos (média ± DP + pontos reais)
-    means_s = sub["latency_ms_mean"].values / 1000.0
-    # DP amostral (ddof=1) calculado a partir dos dados brutos
-    stds_s = np.array([
-        raw_df[raw_df["method"] == m]["plan_latency_ms"].std(ddof=1) / 1000.0 for m in order
-    ])
-    yerr_asym = np.vstack([np.minimum(means_s, stds_s), stds_s])
-    axes[1].bar(
-        x,
-        means_s,
-        yerr=yerr_asym,
-        capsize=4,
-        width=0.55,
-        color=colors,
-        alpha=0.75,
-        edgecolor="#2c3e50",
-        linewidth=0.7,
-        error_kw={"elinewidth": 1.0},
-    )
-    rng = np.random.default_rng(42)
-    for idx, m_key in enumerate(order):
-        pts_s = raw_df[raw_df["method"] == m_key]["plan_latency_ms"].values / 1000.0
-        jitter = rng.uniform(-0.11, 0.11, size=len(pts_s))
-        axes[1].scatter(
-            np.full(len(pts_s), idx) + jitter,
-            pts_s,
-            s=14,
-            color="#111111",
-            alpha=0.65,
-            zorder=4,
-            label=legend_runs if idx == 1 else None,
-        )
-
-    axes[1].set_xticks(x)
-    axes[1].set_xticklabels(labels, fontsize=8.5)
-    axes[1].set_ylim(0, 53)
-    axes[1].set_ylabel(ylabel_right)
-    axes[1].set_title(title_right)
-    axes[1].grid(axis="y", linestyle="--", alpha=0.45)
-    axes[1].legend(loc="upper left", fontsize=7.8, framealpha=0.9)
-
-    plt.tight_layout()
-    fig.savefig(out_path, dpi=300, bbox_inches="tight")
+def save(fig, name: str) -> None:
+    fig.savefig(f"paper/figures/{name}.pdf", dpi=300)
     plt.close(fig)
-    print(f"[OK] Salvo: {out_path}")
+    print("[OK]", name)
 
 
-def make_s3_trajectory_figure(lang: str, out_path: str) -> None:
-    with open("config/scenarios.json", "r", encoding="utf-8") as f:
-        scenarios = {s["id"]: s for s in json.load(f)}
-    sc = scenarios["S3_dynamic_perturbation"]
+def linear_from(goals: list[dict]) -> LinearPlan:
+    steps = [{"action": a, "target": None if a == "ReturnToBase" else g["object"]} for g in goals
+             for a in ("ExploreEnvironment", "MoveToObject", "PickObject", *(("ReturnToBase", "DropObject") if g["deliver"] else ()))]
+    return LinearPlan.model_validate({"goals": [{"mention": g["object"]} | g for g in goals], "steps": steps})
 
-    plan = create_planner("mock").generate_plan(sc["instruction"]).plan
-    env = MobileRobotSimulator(sc)
-    perc = VisualPerception(use_yolo=False)
-    tree = compile_behavior_tree(plan, env)
 
-    frame_before = None
-    frame_after = None
-    for step in range(180):
+def run(plan, executor_cls, scenario, perception, grab=None):
+    env, status = MobileRobotSimulator(scenario), Status.RUNNING
+    old, new, view = list(env.objects[0]["pos"]), None, None
+    executor = executor_cls(plan, env)
+    for _ in range(400):
         env.step_perturbation()
-        dets = perc.perceive_environment(env)
-        env.update_perception(dets)
-        tree.tick()
-        if step + 1 == 34:
-            status = "Passo 34: antes da perturbacao" if lang == "pt" else "Step 34: before perturbation"
-            frame_before = cv2.cvtColor(env.render_frame(status_text=status), cv2.COLOR_BGR2RGB)
-        if env.check_mission_success():
-            status = f"Passo {step+1}: coleta concluida" if lang == "pt" else f"Step {step+1}: collection completed"
-            frame_after = cv2.cvtColor(env.render_frame(status_text=status), cv2.COLOR_BGR2RGB)
+        if env.perturbation_applied and new is None:
+            new = list(env.objects[0]["pos"])
+        env.update_perception(perception.perceive_environment(env))
+        if grab and view is None and not env.perturbation_applied and grab(env):
+            view = render_view(env, env.robot_theta, np.random.default_rng(0))[0]
+        status = executor.tick()
+        if status != Status.RUNNING:
             break
+    return env, old, new, view, status
 
-    fig, axes = plt.subplots(1, 2, figsize=(7.0, 3.35))
-    if lang == "pt":
-        t1 = "(a) Passo 34 — Alvo em (6,5; 7,0) antes do deslocamento"
-        t2 = "(b) Passo 64 — Re-detecção e coleta em (2,5; 8,0)"
-    else:
-        t1 = "(a) Step 34 — Target at (6.5, 7.0) prior to shift"
-        t2 = "(b) Step 64 — Re-detection and pickup at (2.5, 8.0)"
 
-    axes[0].imshow(frame_before)
-    axes[0].set_title(t1, fontsize=8.8)
-    axes[0].axis("off")
+def fig_execution(lang: str, cache: dict) -> None:
+    t = TXT[lang]
+    if not cache:
+        m = next(m for m in load_missions() if m["id"] == MISSION)
+        sc, perc = make_scenario(m, SEED, True), VisualPerception(use_yolo=True)
+        near = lambda env: math.dist(env.robot_pos, env.objects[0]["pos"]) < 3.0
+        cache["bt"] = run(hand_written_bt(m["goals"]), BTExecutor, sc, perc, near)
+        cache["lin"] = run(linear_from(m["goals"]), LinearExecutor, sc, perc)
+        cache["boxes"] = perc.model.predict(cache["bt"][3], verbose=False, conf=0.35)[0]
+    (env, old, new, view, _), (lin, *_) = cache["bt"], cache["lin"]
+    fig, (a, b) = plt.subplots(1, 2, figsize=(3.5, 1.95), gridspec_kw={"wspace": 0.06})
+    a.imshow(view[150:590, 100:540, ::-1])
+    for i, box in enumerate(cache["boxes"].boxes):
+        x1, y1, x2, y2 = box.xyxy[0].tolist()
+        a.add_patch(Rectangle((x1 - 100, y1 - 150), x2 - x1, y2 - y1, fill=False, ec=ORANGE, lw=1.4))
+        a.text(x1 - 100, y2 - 112 if i % 2 else y1 - 158, f"{cache['boxes'].names[int(box.cls[0])]} {float(box.conf[0]):.2f}", fontsize=8,
+               bbox={"fc": "white", "ec": "none", "pad": 0.8, "alpha": .85})
+    a.set_xlim(0, 440), a.set_ylim(440, 0), a.set_xticks([]), a.set_yticks([])
+    a.set_title(t["cam"])
 
-    axes[1].imshow(frame_after)
-    axes[1].set_title(t2, fontsize=8.8)
-    axes[1].axis("off")
+    for x, y, w, h in env.obstacles:
+        b.add_patch(Rectangle((x, y), w, h, fc="#8a8a8a", ec="none"))
+    b.plot(*zip(*env.trajectory), color=BLUE, lw=1.4, label=t["bt"])
+    b.plot(*zip(*lin.trajectory), color=ORANGE, lw=1.4, ls=(0, (3, 1.5)), label=t["lin"])
+    b.plot(*lin.trajectory[-1], "X", color=ORANGE, ms=7, mec="white", mew=.6)
+    b.add_patch(Circle(old, .28, fc="white", ec=INK, lw=1, ls="--"))
+    b.add_patch(Circle(new, .28, fc=INK, ec="white", lw=.6))
+    b.annotate(t["old"], old, (0, 6), textcoords="offset points", ha="center")
+    b.annotate(t["new"], new, (5, 6), textcoords="offset points", ha="right")
+    b.add_patch(Rectangle((.7, .7), .6, .6, fc="none", ec=INK, lw=.8))
+    b.annotate(t["base"], (1.4, .55), fontsize=8)
+    b.set_xlim(0, 10), b.set_ylim(0, 10), b.set_aspect("equal"), b.set_xticks([]), b.set_yticks([])
+    b.legend(loc="lower right", frameon=False, handlelength=1.6, borderpad=.1, labelspacing=.2)
+    b.set_title(t["map"])
+    fig.subplots_adjust(left=.01, right=.99, top=.89, bottom=.02)
+    save(fig, f"execution_{lang}")
 
-    plt.tight_layout()
-    fig.savefig(out_path, dpi=300, bbox_inches="tight")
-    plt.close(fig)
-    print(f"[OK] Salvo: {out_path}")
+
+def fig_success(lang: str) -> None:
+    t, s = TXT[lang], pd.read_csv(RESULTS / "summary_success.csv")
+    s = s[~s["oracle"]].set_index(["sensor", "perturbed", "method"])
+    fig, axes = plt.subplots(1, 2, figsize=(3.5, 2.25), sharey=True, gridspec_kw={"wspace": .08})
+    for ax, sensor in zip(axes, ("geo", "yolo")):
+        for i, method in enumerate(METHODS[::-1]):
+            for perturbed, color, dy, marker in ((False, BLUE, .17, "o"), (True, ORANGE, -.17, "s")):
+                if (sensor, perturbed, method) not in s.index:
+                    continue
+                r = s.loc[(sensor, perturbed, method)]
+                ax.plot([r["ci_lo"], r["ci_hi"]], [i + dy] * 2, color=color, lw=1.2, solid_capstyle="round")
+                ax.plot(r["success_pct"], i + dy, marker, color=color, ms=5, mec="white", mew=.6,
+                        label=t["perturbed" if perturbed else "nominal"] if i == 0 else None)
+        ax.set_xlim(-4, 104), ax.set_xticks([0, 50, 100]), ax.set_ylim(-.6, len(METHODS) - .4)
+        ax.set_yticks(range(len(METHODS)), [t["names"][m] for m in METHODS[::-1]])
+        ax.grid(axis="x", color=GRID, lw=.6), ax.set_axisbelow(True), ax.tick_params(length=0)
+        ax.spines[["top", "right", "left"]].set_visible(False)
+        ax.set_title(t[sensor])
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="lower center", ncol=2, frameon=False, bbox_to_anchor=(.6, -.02), handletextpad=.2)
+    fig.supxlabel(t["x"], x=.62, y=.085, fontsize=8)
+    fig.subplots_adjust(left=.335, right=.985, top=.91, bottom=.25)
+    save(fig, f"success_{lang}")
 
 
 if __name__ == "__main__":
-    os.makedirs("paper/figures", exist_ok=True)
-    raw = pd.read_csv("results/benchmark_raw.csv")
-    summ = pd.read_csv("results/benchmark_summary.csv")
-    print_detailed_stats(raw)
-    make_benchmark_figure(raw, summ, "pt", "paper/figures/benchmark_pt.pdf")
-    make_benchmark_figure(raw, summ, "en", "paper/figures/benchmark_en.pdf")
-    make_s3_trajectory_figure("pt", "paper/figures/sim_s3_pt.png")
-    make_s3_trajectory_figure("en", "paper/figures/sim_s3_en.png")
+    cache: dict = {}
+    for lang in ("en", "pt"):
+        fig_execution(lang, cache)
+        fig_success(lang)

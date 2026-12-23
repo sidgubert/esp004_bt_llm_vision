@@ -1,177 +1,163 @@
 """
-Compilador de Árvore de Comportamento (JSON -> py_trees).
-Traduz a especificação estruturada gerada pelo LLM em nós executáveis de Condição e Ação,
-mantendo total rastreabilidade e interpretabilidade em tempo de execução [S3].
+Executores dos planos sobre o simulador:
+- BTExecutor: compila BehaviorTreePlan em py_trees (nós compostos sem memória).
+- LinearExecutor: executa LinearPlan passo a passo, sem reavaliar condições.
+Os dois usam as mesmas primitivas de ação, então a diferença medida é só a composição.
 
-Equivalente ROS 2: Nó `/bt_executor_node` (`py_trees_ros`).
+Equivalente ROS 2 (proposto): `/bt_executor_node` (`py_trees_ros`).
 """
 from __future__ import annotations
 import math
 import py_trees
-from src.schema import BTNodeSpec, BehaviorTreePlan
+from src.schema import BTNodeSpec, BehaviorTreePlan, LinearPlan
+
+Status = py_trees.common.Status
 
 
-# --- Nós de Condição (Alimentados pela Percepção Visual / Blackboard) ---
-
-class IsObjectDetected(py_trees.behaviour.Behaviour):
-    def __init__(self, name: str, env, target: str):
+class Leaf(py_trees.behaviour.Behaviour):
+    def __init__(self, name: str, env, target: str | None = None):
         super().__init__(name)
         self.env = env
         self.target = target
 
-    def update(self) -> py_trees.common.Status:
+    def dist_to(self, pos) -> float:
+        return math.dist(pos, self.env.robot_pos)
+
+
+# --- Condições (consultam o blackboard) ---
+
+class IsObjectDetected(Leaf):
+    def update(self) -> Status:
+        known = self.env.holding == self.target or self.target in self.env.known_objects
+        return Status.SUCCESS if known else Status.FAILURE
+
+
+class IsNearObject(Leaf):
+    def update(self) -> Status:
         if self.env.holding == self.target:
-            return py_trees.common.Status.SUCCESS
-        if self.target in self.env.known_objects:
-            return py_trees.common.Status.SUCCESS
-        return py_trees.common.Status.FAILURE
-
-
-class IsNearObject(py_trees.behaviour.Behaviour):
-    def __init__(self, name: str, env, target: str, threshold: float = 0.65):
-        super().__init__(name)
-        self.env = env
-        self.target = target
-        self.threshold = threshold
-
-    def update(self) -> py_trees.common.Status:
-        if self.env.holding == self.target:
-            return py_trees.common.Status.SUCCESS
+            return Status.SUCCESS
         pos = self.env.known_objects.get(self.target)
-        if pos is None:
-            return py_trees.common.Status.FAILURE
-        dist = math.hypot(pos[0] - self.env.robot_pos[0], pos[1] - self.env.robot_pos[1])
-        return py_trees.common.Status.SUCCESS if dist <= self.threshold else py_trees.common.Status.FAILURE
+        return Status.SUCCESS if pos is not None and self.dist_to(pos) <= 0.65 else Status.FAILURE
 
 
-class IsHoldingObject(py_trees.behaviour.Behaviour):
-    def __init__(self, name: str, env, target: str):
-        super().__init__(name)
-        self.env = env
-        self.target = target
-
-    def update(self) -> py_trees.common.Status:
-        return py_trees.common.Status.SUCCESS if self.env.holding == self.target else py_trees.common.Status.FAILURE
+class IsHoldingObject(Leaf):
+    def update(self) -> Status:
+        return Status.SUCCESS if self.env.holding == self.target else Status.FAILURE
 
 
-class IsAtBase(py_trees.behaviour.Behaviour):
-    def __init__(self, name: str, env, threshold: float = 0.6):
-        super().__init__(name)
-        self.env = env
-        self.threshold = threshold
-
-    def update(self) -> py_trees.common.Status:
-        dist = math.hypot(
-            self.env.base_pos[0] - self.env.robot_pos[0],
-            self.env.base_pos[1] - self.env.robot_pos[1],
-        )
-        return py_trees.common.Status.SUCCESS if dist <= self.threshold else py_trees.common.Status.FAILURE
+class IsObjectDelivered(Leaf):
+    def update(self) -> Status:
+        return Status.SUCCESS if self.target in self.env.delivered else Status.FAILURE
 
 
-# --- Nós de Ação (Controle / Navegação / Manipulação) ---
+class IsAtBase(Leaf):
+    def update(self) -> Status:
+        return Status.SUCCESS if self.dist_to(self.env.base_pos) <= 0.6 else Status.FAILURE
 
-class ExploreEnvironment(py_trees.behaviour.Behaviour):
-    def __init__(self, name: str, env, target: str = ""):
-        super().__init__(name)
-        self.env = env
-        self.target = target
 
-    def update(self) -> py_trees.common.Status:
+# --- Ações ---
+
+class ExploreEnvironment(Leaf):
+    def update(self) -> Status:
         wp = self.env.explore_waypoints[self.env.explore_idx % len(self.env.explore_waypoints)]
-        dist = self.env.move_towards(wp[0], wp[1])
-        if dist < 0.5:
+        if self.env.move_towards(*wp) < 0.5:
             self.env.explore_idx += 1
-        return py_trees.common.Status.RUNNING
+        return Status.RUNNING
 
 
-class MoveToObject(py_trees.behaviour.Behaviour):
-    def __init__(self, name: str, env, target: str):
-        super().__init__(name)
-        self.env = env
-        self.target = target
-
-    def update(self) -> py_trees.common.Status:
+class MoveToObject(Leaf):
+    def update(self) -> Status:
         pos = self.env.known_objects.get(self.target)
         if pos is None:
-            return py_trees.common.Status.FAILURE
-        dist = self.env.move_towards(pos[0], pos[1])
-        return py_trees.common.Status.SUCCESS if dist <= 0.65 else py_trees.common.Status.RUNNING
+            return Status.FAILURE
+        return Status.SUCCESS if self.env.move_towards(*pos) <= 0.65 else Status.RUNNING
 
 
-class PickObject(py_trees.behaviour.Behaviour):
-    def __init__(self, name: str, env, target: str):
-        super().__init__(name)
-        self.env = env
-        self.target = target
-
-    def update(self) -> py_trees.common.Status:
+class PickObject(Leaf):
+    def update(self) -> Status:
+        if self.env.holding is not None:
+            return Status.FAILURE
         for obj in self.env.objects:
-            if obj["label"] == self.target and not obj["collected"]:
-                dist = math.hypot(obj["pos"][0] - self.env.robot_pos[0], obj["pos"][1] - self.env.robot_pos[1])
-                if dist <= 0.8:
-                    obj["collected"] = True
-                    self.env.holding = self.target
-                    return py_trees.common.Status.SUCCESS
-        return py_trees.common.Status.FAILURE
+            if obj["label"] == self.target and not obj["collected"] and self.dist_to(obj["pos"]) <= 0.8:
+                obj["collected"] = True
+                self.env.holding = self.target
+                return Status.SUCCESS
+        return Status.FAILURE
 
 
-class ReturnToBase(py_trees.behaviour.Behaviour):
-    def __init__(self, name: str, env):
-        super().__init__(name)
-        self.env = env
-
-    def update(self) -> py_trees.common.Status:
-        dist = self.env.move_towards(self.env.base_pos[0], self.env.base_pos[1])
-        return py_trees.common.Status.SUCCESS if dist <= 0.6 else py_trees.common.Status.RUNNING
+class ReturnToBase(Leaf):
+    def update(self) -> Status:
+        return Status.SUCCESS if self.env.move_towards(*self.env.base_pos) <= 0.6 else Status.RUNNING
 
 
-class DropObject(py_trees.behaviour.Behaviour):
-    def __init__(self, name: str, env, target: str = ""):
-        super().__init__(name)
-        self.env = env
-        self.target = target
-
-    def update(self) -> py_trees.common.Status:
+class DropObject(Leaf):
+    def update(self) -> Status:
         if self.env.holding is None:
-            return py_trees.common.Status.FAILURE
+            return Status.FAILURE
         for obj in self.env.objects:
-            if obj["label"] == self.env.holding:
+            if obj["label"] == self.env.holding and obj["collected"] and not obj["delivered"]:
                 obj["pos"] = list(self.env.robot_pos)
                 obj["delivered"] = True
+        if self.dist_to(self.env.base_pos) <= 0.8:
+            self.env.delivered.append(self.env.holding)
         self.env.holding = None
-        return py_trees.common.Status.SUCCESS
+        return Status.SUCCESS
+
+
+PRIMITIVES = {
+    c.__name__: c
+    for c in (IsObjectDetected, IsNearObject, IsHoldingObject, IsObjectDelivered, IsAtBase,
+              ExploreEnvironment, MoveToObject, PickObject, ReturnToBase, DropObject)
+}
 
 
 def _build_node(spec: BTNodeSpec, env) -> py_trees.behaviour.Behaviour:
-    if spec.type == "Sequence":
-        node = py_trees.composites.Sequence(name=spec.name, memory=False)
-        for child in spec.children:
-            node.add_child(_build_node(child, env))
+    if spec.type in ("Sequence", "Selector"):
+        node = getattr(py_trees.composites, spec.type)(name=spec.name, memory=False)
+        node.add_children([_build_node(child, env) for child in spec.children])
         return node
-
-    if spec.type == "Selector":
-        node = py_trees.composites.Selector(name=spec.name, memory=False)
-        for child in spec.children:
-            node.add_child(_build_node(child, env))
-        return node
-
-    target = spec.target or env.scenario.get("goal_object", "bottle")
-    mapping = {
-        "IsObjectDetected": lambda: IsObjectDetected(spec.name, env, target),
-        "IsNearObject": lambda: IsNearObject(spec.name, env, target),
-        "IsHoldingObject": lambda: IsHoldingObject(spec.name, env, target),
-        "IsAtBase": lambda: IsAtBase(spec.name, env),
-        "ExploreEnvironment": lambda: ExploreEnvironment(spec.name, env, target),
-        "MoveToObject": lambda: MoveToObject(spec.name, env, target),
-        "PickObject": lambda: PickObject(spec.name, env, target),
-        "ReturnToBase": lambda: ReturnToBase(spec.name, env),
-        "DropObject": lambda: DropObject(spec.name, env, target),
-    }
-    return mapping[spec.primitive]()
+    return PRIMITIVES[spec.primitive](spec.name, env, spec.target)
 
 
 def compile_behavior_tree(plan: BehaviorTreePlan, env) -> py_trees.trees.BehaviourTree:
-    root = _build_node(plan.root, env)
-    tree = py_trees.trees.BehaviourTree(root)
+    tree = py_trees.trees.BehaviourTree(_build_node(plan.root, env))
     tree.setup(timeout=5)
     return tree
+
+
+class BTExecutor:
+    """Falha da raiz não encerra a missão: a árvore é reavaliada no próximo tick."""
+
+    def __init__(self, plan: BehaviorTreePlan, env):
+        self.tree = compile_behavior_tree(plan, env)
+
+    def tick(self) -> Status:
+        self.tree.tick()
+        return Status.SUCCESS if self.tree.root.status == Status.SUCCESS else Status.RUNNING
+
+
+class LinearExecutor:
+    """Um passo só começa depois do anterior; a primeira falha encerra o plano (FAILURE)."""
+
+    def __init__(self, plan: LinearPlan, env):
+        self.env = env
+        self.leaves = [PRIMITIVES[s.action](f"{i}_{s.action}", env, s.target) for i, s in enumerate(plan.steps)]
+        self.idx = 0
+
+    def tick(self) -> Status:
+        while self.idx < len(self.leaves):
+            leaf = self.leaves[self.idx]
+            # A exploração é a única ação sem fim próprio: termina quando o alvo entra no blackboard.
+            if isinstance(leaf, ExploreEnvironment) and IsObjectDetected("", self.env, leaf.target).update() == Status.SUCCESS:
+                status = Status.SUCCESS
+            else:
+                status = leaf.update()
+            if status != Status.SUCCESS:
+                return status
+            self.idx += 1
+        return Status.SUCCESS
+
+    @property
+    def current(self) -> str:
+        leaf = self.leaves[min(self.idx, len(self.leaves) - 1)]
+        return f"{type(leaf).__name__}({leaf.target or ''})"
