@@ -1,4 +1,4 @@
-# Controle interpretável de robô móvel com BTs validadas, geradas por LLMs compactos
+# Controle de robô móvel com BTs validadas, geradas por LLMs compactos
 
 <!-- identidade -->
 Projeto final da disciplina **ESP004 — Sistemas Autônomos Robóticos** (PPGESP / IFBA, Campus Vitória da Conquista).

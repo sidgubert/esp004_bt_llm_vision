@@ -5,7 +5,7 @@ Nota da nova avaliação: [AVALIACAO_2026-12-23.md](AVALIACAO_2026-12-23.md).
 
 ## Só você pode fazer
 
-- [ ] **Confirmar a lista de autores e a ordem** com o orientador. Está em `paper/identity.tex` (EN) e no início de `paper/artigo_pt.tex`.
+- [x] **Lista de autores e ordem** confirmadas em 23/12/2026. Está em `paper/identity.tex` (EN) e no início de `paper/artigo_pt.tex`.
 - [ ] **Ler o artigo inteiro e conferir a declaração de IA.** O CROS pede o sistema e as seções afetadas; o texto diz que o Claude Code reescreveu o código, redigiu as 20 instruções do benchmark, rodou os experimentos e redigiu e editou todas as seções. Confira também se as 20 instruções de `config/missions.json` fazem sentido para vocês.
 - [ ] **Repositório público.** Um revisor pode achar `github.com/sidgubert/esp004_bt_llm_vision` numa busca pelo tema. Deixe-o privado até a decisão ou aceite o risco.
 - [ ] **Link anônimo do código (opcional).** `bash scripts/make_anonymous.sh` gera `dist/anonymous.zip`, que pode ir como material suplementar ou para um serviço de repositório anônimo. Com um link, troque o texto de `\repolink` em `artigo_en.tex`.

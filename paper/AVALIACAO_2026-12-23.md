@@ -10,10 +10,18 @@ Objeto: `paper/artigo_en.pdf`, versão anônima para o CROS 2027 (6 páginas A4)
 |---|---|---|---|---|
 | Relevância | 15% | 8,0 | **8,0** | Sem mudança: tema dentro do escopo do evento |
 | Novidade | 20% | 4,5 | **6,0** | Há um achado próprio (a restrição de vocabulário torna silencioso um erro que seria visível) e uma mitigação medida; o mecanismo é simples |
-| Método | 25% | 6,5 | **7,5** | Linhas de base que discriminam, ablações, ICs por instrução, custo do validador medido; o plano linear segue sem nova tentativa local |
+| Método | 25% | 6,5 | **7,0** | Linhas de base que discriminam, ablações, ICs por instrução; mas os objetos dos exemplos do prompt vazam para as respostas, e o linear 4B não foi testado com replanejamento |
 | Validação | 20% | 4,5 | **7,0** | YOLO na malha, 640 planos e 2.480 episódios; continua tudo em simulação, com sala e objetos simplificados |
 | Clareza e formatação | 20% | 7,5 | **8,0** | Resumo mais curto, perguntas respondidas uma a uma, tabelas com contagem; texto denso na Seção V-C |
-| **Total ponderado** | | **6,1** | **7,3** | |
+| **Total ponderado** | | **6,1** | **7,2** | |
+
+A primeira leitura deu 7,3. Uma segunda, contra os registros crus, baixou o Método de 7,5 para 7,0 e levou a estas correções no texto:
+
+- metade das trocas de alvo do 1,7B sem objetivos (18 de 36) usa `book` ou `toothbrush`, os objetos dos exemplos do prompt; o artigo atribuía o efeito só à gramática;
+- 15 dos 114 planos barrados do Qwen3 0,6B e do Llama 1B tinham os passos certos, e o Granite acertou os passos em 10 de 20, contra 12 do Qwen3 1,7B;
+- o artigo dizia observar a piora de Tam et al., mas aqui a restrição aumentou os planos corretos;
+- a mediana da nova chamada no replanejamento é 0,85 s, não 1,0 s;
+- "utilizável" na conclusão virou a taxa de erro medida (um plano em cada nove).
 
 Recomendação simulada: **aceite com ajustes menores** num evento como o CROS; em um periódico, seria "revisão maior" por falta de robô físico.
 
@@ -25,7 +33,7 @@ Os gargalos que restam são externos ao texto: não há robô físico, a visão 
 
 ## 2. Análise por seção
 
-- **Introdução.** Problema, lacuna e perguntas estão encadeados. A palavra "Interpretable" do título promete algo que o artigo não mede com pessoas; a limitação está declarada, mas um revisor pode cobrar.
+- **Introdução.** Problema, lacuna e perguntas estão encadeados. A palavra "Interpretable" saiu do título, porque o artigo não mede a leitura com pessoas; a limitação continua declarada na Seção VI.
 - **Trabalhos relacionados.** A tabela posiciona bem o trabalho. Falta discutir verificação formal de planos (por exemplo, com lógica temporal), que é o parente mais próximo da verificação de coerência.
 - **Método.** Reproduzível em nível de artigo. O padrão da Eq. (1) é ensinado no prompt; portanto, o modelo preenche uma estrutura mais do que projeta uma. O texto admite isso nas limitações.
 - **Configuração.** Protocolo claro. As sementes quase não variam o resultado (17 de 20 instruções iguais nas três), e o texto trata a amostra como 20, não 60.
@@ -56,7 +64,7 @@ Já aplicadas nesta rodada:
 | "an operator can see this in one line" | "that declaration can be read in one line" | Não medimos se alguém percebe o erro |
 | "The 4B model failed in two ways" | "Six of the seven errors … came from two instructions" | Faltava contar uma inversão de ordem |
 
-Deixada para os autores, porque muda a promessa do artigo: trocar "Interpretable" por "Verifiable" no título, já que nenhum usuário avaliou a leitura dos objetivos.
+Decidida pelos autores: tirar "Interpretable" do título (EN e PT), já que nenhum usuário avaliou a leitura dos objetivos. A nota não muda por isso.
 
 ## 5. Perguntas de aprofundamento
 
@@ -68,7 +76,7 @@ Deixada para os autores, porque muda a promessa do artigo: trocar "Interpretable
 
 | Item | Situação |
 |---|---|
-| 1. Inglês e duplo-cego | Feito no texto; **falta confirmar os autores e decidir sobre o repositório público** |
+| 1. Inglês e duplo-cego | Feito no texto; autores e ordem confirmados; **falta deixar o repositório privado antes do envio** |
 | 2. Percepção visual e Q2 | Feito |
 | 3. Linhas de base | Feito |
 | 4. Amostra | Feito (20 instruções, 5 tipos, 3 sementes) |
